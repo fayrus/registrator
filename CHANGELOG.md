@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- New `binary` target added to Makefile to build registration binaries directly, outside of the Docker image. Includes optional GOOS and GOARCH environment variables to target specific architechtures and operating systems.
+
 ## [v9.2.22](https://github.com/fayrus/registrator/releases/tag/v9.2.22) - 2026-11-26
 
 ### Fixed
