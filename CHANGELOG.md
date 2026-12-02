@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - The Docker Hub description shows the tags of the release being published (`vX.Y.Z`, `vX.Y`, `vX`) instead of a hardcoded example version
 
+### Added
+- New `binary` target in the Makefile builds the Registrator binary directly, outside of the Docker image, to `build/registrator` by default (override with `OUTPUT`). Optional `GOOS` and `GOARCH` environment variables select the target operating system and architecture.
+
 ## [v9.2.24](https://github.com/fayrus/registrator/releases/tag/v9.2.24) - 2026-12-05
 
 ### Changed
