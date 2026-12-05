@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.23](https://github.com/fayrus/registrator/releases/tag/v9.2.23) - 2026-12-05
+
 ### Changed
 - Removed the obsolete `-a -installsuffix cgo` flags from the Docker build, avoiding forced rebuilds of every package without changing the resulting binary ([#112](https://github.com/fayrus/registrator/issues/112))
 
@@ -386,7 +388,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.22...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.23...HEAD
 [v9.2.0]: https://github.com/fayrus/registrator/compare/v9.1.1...v9.2.0
 [v9.1.1]: https://github.com/fayrus/registrator/compare/v9.1.0...v9.1.1
 [v9.1.0]: https://github.com/fayrus/registrator/compare/v9.0.11...v9.1.0
