@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Removed the obsolete `-a -installsuffix cgo` flags from the Docker build, avoiding forced rebuilds of every package without changing the resulting binary ([#112](https://github.com/fayrus/registrator/issues/112))
+
 ## [v9.2.22](https://github.com/fayrus/registrator/releases/tag/v9.2.22) - 2026-11-26
 
 ### Fixed
