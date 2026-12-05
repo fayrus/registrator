@@ -237,14 +237,21 @@ jobs:
         id: git_tag
         run: |
           VERSION=$(cat VERSION)
-          if ! git ls-remote --tags origin "$VERSION" | grep -q "$VERSION"; then
+          # --exit-code: 0 when the tag exists, 2 when it does not; anything
+          # else is a failure and must not be read as "tag missing".
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
+            echo "created=false" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              echo "::error::git ls-remote failed with exit code ${status} while checking tag ${VERSION}."
+              exit 1
+            fi
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git tag "$VERSION"
             git push origin "$VERSION"
             echo "created=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "created=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 📝 Update Docker Hub description
