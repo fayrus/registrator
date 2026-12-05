@@ -4,7 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.23](https://github.com/fayrus/registrator/releases/tag/v9.2.23) - 2026-12-05
+
 ### Changed
+- Removed the obsolete `-a -installsuffix cgo` flags from the Docker build, avoiding forced rebuilds of every package without changing the resulting binary ([#112](https://github.com/fayrus/registrator/issues/112))
 - CI workflow scripts no longer pipe into `grep -q`, which newer shellcheck flags (SC2337) and which made `Lint (Actions)` fail on every pull request; the publish workflow's Git tag check now fails on a `git ls-remote` error instead of treating it as a missing tag
 - The SonarCloud analysis is skipped on pull requests from forks, which receive no `SONAR_TOKEN`, instead of failing
 
@@ -387,7 +390,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.22...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.23...HEAD
 [v9.2.0]: https://github.com/fayrus/registrator/compare/v9.1.1...v9.2.0
 [v9.1.1]: https://github.com/fayrus/registrator/compare/v9.1.0...v9.1.1
 [v9.1.0]: https://github.com/fayrus/registrator/compare/v9.0.11...v9.1.0
