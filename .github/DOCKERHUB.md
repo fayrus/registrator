@@ -1,3 +1,4 @@
+<!-- Placeholders in double braces (VERSION, MINOR, MAJOR) are filled in by the publish workflow before this file is sent to Docker Hub. -->
 # Registrator
 
 Registrator watches Docker events and keeps a service registry in sync: it registers containers when they start and deregisters them when they stop. Services are configured through `SERVICE_*` environment variables and labels, so application containers need no registration logic.
@@ -17,9 +18,9 @@ Every release publishes four tags that point to the same image:
 
 | Tag | Example | Moves when | Use it for |
 | --- | --- | --- | --- |
-| `vX.Y.Z` | `v9.2.16` | Never | Production. Reproducible deployments; upgrade deliberately. |
-| `vX.Y` | `v9.2` | Each patch release | Receiving fixes automatically within a minor version. |
-| `vX` | `v9` | Each minor and patch release | Receiving fixes and new features without breaking changes. |
+| `vX.Y.Z` | `{{VERSION}}` | Never | Production. Reproducible deployments; upgrade deliberately. |
+| `vX.Y` | `{{MINOR}}` | Each patch release | Receiving fixes automatically within a minor version. |
+| `vX` | `{{MAJOR}}` | Each minor and patch release | Receiving fixes and new features without breaking changes. |
 | `latest` | | Every release, including major versions | Trying Registrator out. Avoid in production. |
 
 All release tags are listed on the [Tags](https://hub.docker.com/r/fayrus/registrator/tags) page, and each release is described in the [GitHub Releases](https://github.com/fayrus/registrator/releases).
@@ -50,7 +51,7 @@ docker run -d \
   --name=registrator \
   --net=host \
   --volume=/var/run/docker.sock:/tmp/docker.sock \
-  fayrus/registrator:v9 \
+  fayrus/registrator:{{MAJOR}} \
     consul://localhost:8500
 ```
 
