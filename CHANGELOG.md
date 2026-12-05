@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.24](https://github.com/fayrus/registrator/releases/tag/v9.2.24) - 2026-12-05
+
+### Changed
+- Updated the Consul API client (`github.com/hashicorp/consul/api`) to v1.35.1 and `github.com/hashicorp/consul/sdk` to v0.19.1; maintenance release with no change to how Registrator talks to Consul ([#109](https://github.com/fayrus/registrator/pull/109))
+
 ## [v9.2.23](https://github.com/fayrus/registrator/releases/tag/v9.2.23) - 2026-12-05
 
 ### Changed
@@ -390,7 +395,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.23...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.24...HEAD
 [v9.2.0]: https://github.com/fayrus/registrator/compare/v9.1.1...v9.2.0
 [v9.1.1]: https://github.com/fayrus/registrator/compare/v9.1.0...v9.1.1
 [v9.1.0]: https://github.com/fayrus/registrator/compare/v9.0.11...v9.1.0
