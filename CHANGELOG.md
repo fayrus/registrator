@@ -8,6 +8,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Removed the obsolete `-a -installsuffix cgo` flags from the Docker build, avoiding forced rebuilds of every package without changing the resulting binary ([#112](https://github.com/fayrus/registrator/issues/112))
+- CI workflow scripts no longer pipe into `grep -q`, which newer shellcheck flags (SC2337) and which made `Lint (Actions)` fail on every pull request; the publish workflow's Git tag check now fails on a `git ls-remote` error instead of treating it as a missing tag
+- The SonarCloud analysis is skipped on pull requests from forks, which receive no `SONAR_TOKEN`, instead of failing
 
 ## [v9.2.22](https://github.com/fayrus/registrator/releases/tag/v9.2.22) - 2026-11-26
 

@@ -45,7 +45,7 @@ jobs:
           echo "$changed"
           # Same list as the push paths-ignore above
           ignored='^(\.github/ISSUE_TEMPLATE/|docs/|mkdocs\.yml$|[^/]+\.md$|requirements-docs\.txt$|Makefile$|LICENSE$|\.dockerignore$)'
-          if printf '%s\n' "$changed" | grep -qvE "$ignored"; then
+          if grep -qvE "$ignored" <<< "$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
@@ -53,7 +53,9 @@ jobs:
 
   sonarcloud:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # Pull requests from forks get no secrets, so the scan cannot authenticate
+    # with SONAR_TOKEN; skip it there instead of failing.
+    if: needs.changes.outputs.code == 'true' && !github.event.pull_request.head.repo.fork
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
