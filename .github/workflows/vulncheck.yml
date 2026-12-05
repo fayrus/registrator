@@ -43,7 +43,7 @@ jobs:
           echo "Changed files:"
           echo "$changed"
           relevant='(\.go$|^go\.(mod|sum)$|^mise\.toml$|^\.github/workflows/vulncheck\.yml$)'
-          if printf '%s\n' "$changed" | grep -qE "$relevant"; then
+          if grep -qE "$relevant" <<< "$changed"; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "go=false" >> "$GITHUB_OUTPUT"

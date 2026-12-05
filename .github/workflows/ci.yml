@@ -32,7 +32,7 @@ jobs:
           echo "Changed files:"
           echo "$changed"
           ignored='^(\.github/ISSUE_TEMPLATE/|\.github/[^/]+\.md$|docs/|mkdocs\.yml$|[^/]+\.md$|sonar-project\.properties$|requirements-docs\.txt$)'
-          if printf '%s\n' "$changed" | grep -qvE "$ignored"; then
+          if grep -qvE "$ignored" <<< "$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
