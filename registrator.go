@@ -73,6 +73,9 @@ func validateArgs() {
 }
 
 func validateFlags() error {
+	if *refreshTtl < 0 || *refreshInterval < 0 || *resyncInterval < 0 {
+		return errors.New("-ttl, -ttl-refresh and -resync must not be negative")
+	}
 	if (*refreshTtl == 0 && *refreshInterval > 0) || (*refreshTtl > 0 && *refreshInterval == 0) {
 		return errors.New("-ttl and -ttl-refresh must be specified together or not at all")
 	}

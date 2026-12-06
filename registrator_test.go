@@ -117,3 +117,67 @@ func TestEventsChannel_KeepsBurstWhileLoopIsBusy(t *testing.T) {
 
 	testassert.Equal(t, burst, delivered, "events sent while nobody is receiving are dropped")
 }
+
+func TestValidateFlagsRejectsNegativeTtlValues(t *testing.T) {
+	// validateFlags reads the flag values, so save and restore them.
+	origTtl, origRefresh, origResync := *refreshTtl, *refreshInterval, *resyncInterval
+	t.Cleanup(func() {
+		*refreshTtl, *refreshInterval, *resyncInterval = origTtl, origRefresh, origResync
+	})
+
+	tests := []struct {
+		name    string
+		ttl     int
+		refresh int
+		resync  int
+		wantErr bool
+	}{
+		{
+			name:    "negative ttl",
+			ttl:     -1,
+			refresh: 0,
+			resync:  0,
+			wantErr: true,
+		},
+		{
+			name:    "negative ttl-refresh",
+			ttl:     0,
+			refresh: -1,
+			resync:  0,
+			wantErr: true,
+		},
+		{
+			name:    "negative resync",
+			ttl:     0,
+			refresh: 0,
+			resync:  -1,
+			wantErr: true,
+		},
+		{
+			name:    "zero values pass",
+			ttl:     0,
+			refresh: 0,
+			resync:  0,
+			wantErr: false,
+		},
+		{
+			name:    "valid ttl pair passes",
+			ttl:     30,
+			refresh: 10,
+			resync:  60,
+			wantErr: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			*refreshTtl, *refreshInterval, *resyncInterval = tc.ttl, tc.refresh, tc.resync
+			err := validateFlags()
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+}
