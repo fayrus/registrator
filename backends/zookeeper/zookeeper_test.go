@@ -3,7 +3,9 @@ package zookeeper
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
 	"testing"
+	"time"
 
 	"github.com/fayrus/registrator/internal/bridge"
 	"github.com/samuel/go-zookeeper/zk"
@@ -19,6 +21,7 @@ type fakeZkClient struct {
 	childErr  map[string]error
 	data      map[string][]byte
 	getErr    map[string]error
+	closed    int
 }
 
 func newFakeClient() *fakeZkClient {
@@ -70,6 +73,63 @@ func (f *fakeZkClient) Children(path string) ([]string, *zk.Stat, error) {
 
 func (f *fakeZkClient) Get(path string) ([]byte, *zk.Stat, error) {
 	return f.data[path], nil, f.getErr[path]
+}
+
+func (f *fakeZkClient) Close() {
+	f.closed++
+}
+
+// useFakeConnect makes Factory.New use c instead of dialing ZooKeeper.
+func useFakeConnect(t *testing.T, c *fakeZkClient) {
+	t.Helper()
+	orig := zkConnect
+	zkConnect = func([]string, time.Duration) (zkClient, error) { return c, nil }
+	t.Cleanup(func() { zkConnect = orig })
+}
+
+func TestNew_ClosesConnectionWhenExistsFails(t *testing.T) {
+	c := newFakeClient()
+	c.existErr["/services"] = errors.New("zk: connection closed")
+	useFakeConnect(t, c)
+
+	if _, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
+		t.Fatal("expected error, got nil")
+	}
+	if c.closed != 1 {
+		t.Fatalf("connection closed %d times, want 1", c.closed)
+	}
+}
+
+func TestNew_ClosesConnectionWhenCreateFails(t *testing.T) {
+	c := newFakeClient()
+	c.createErr["/services"] = errors.New("zk: not authenticated")
+	useFakeConnect(t, c)
+
+	if _, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
+		t.Fatal("expected error, got nil")
+	}
+	if c.closed != 1 {
+		t.Fatalf("connection closed %d times, want 1", c.closed)
+	}
+}
+
+func TestNew_KeepsConnectionOpenOnSuccess(t *testing.T) {
+	c := newFakeClient()
+	useFakeConnect(t, c)
+
+	a, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if c.closed != 0 {
+		t.Fatalf("connection closed %d times, want 0", c.closed)
+	}
+	if err := a.(*ZkAdapter).Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if c.closed != 1 {
+		t.Fatalf("connection closed %d times after Close, want 1", c.closed)
+	}
 }
 
 func testService() *bridge.Service {

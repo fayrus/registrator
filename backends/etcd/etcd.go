@@ -36,6 +36,7 @@ type etcdClient interface {
 	Grant(ctx context.Context, ttl int64) (*clientv3.LeaseGrantResponse, error)
 	Status(ctx context.Context, endpoint string) (*clientv3.StatusResponse, error)
 	Endpoints() []string
+	Close() error
 }
 
 type EtcdAdapter struct {
@@ -48,6 +49,11 @@ func (r *EtcdAdapter) Ping() error {
 	defer cancel()
 	_, err := r.client.Status(ctx, r.client.Endpoints()[0])
 	return err
+}
+
+// Close releases the etcd client and its connections.
+func (r *EtcdAdapter) Close() error {
+	return r.client.Close()
 }
 
 func (r *EtcdAdapter) Register(service *bridge.Service) error {

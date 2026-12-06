@@ -46,6 +46,11 @@ type CoreDNSAdapter struct {
 	zone   string
 }
 
+// Close releases the etcd client and its connections.
+func (r *CoreDNSAdapter) Close() error {
+	return r.client.Close()
+}
+
 // skydnsRecord is the JSON value stored in etcd for CoreDNS etcd plugin.
 type skydnsRecord struct {
 	Host string `json:"host"`

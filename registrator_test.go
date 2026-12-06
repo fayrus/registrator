@@ -19,6 +19,7 @@ type flakyFactory struct {
 	pingFails        int
 	newCalls         int
 	pingCalls        int
+	closeCalls       int
 }
 
 func (f *flakyFactory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
@@ -48,6 +49,14 @@ func (a *flakyAdapter) Ping() error {
 		return errors.New("transient ping failure")
 	}
 
+	return nil
+}
+
+func (a *flakyAdapter) Close() error {
+	a.factory.mu.Lock()
+	defer a.factory.mu.Unlock()
+
+	a.factory.closeCalls++
 	return nil
 }
 
@@ -97,6 +106,8 @@ func TestConnectWithRetryRetriesPingFailures(t *testing.T) {
 
 	testassert.Equal(t, 3, factory.newCalls)
 	testassert.Equal(t, 3, factory.pingCalls)
+	// The two adapters that failed Ping are closed; the returned one stays open.
+	testassert.Equal(t, 2, factory.closeCalls)
 }
 
 // go-dockerclient hands each event to listeners with a non-blocking send
