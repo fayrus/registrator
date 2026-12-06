@@ -272,12 +272,13 @@ jobs:
             exit 1
           fi
 
+      # Updating the description needs the "Read, Write, Delete" token scope.
       - name: 📝 Update Docker Hub description
         id: dockerhub
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: fayrus/registrator
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
           short-description: "Registers Docker containers in Consul, etcd, CoreDNS, or ZooKeeper automatically"
