@@ -44,9 +44,13 @@ func connectWithRetry(docker *dockerapi.Client, adapterURI string, config bridge
 		b, err := bridge.New(docker, adapterURI, config)
 		if err == nil {
 			err = b.Ping()
-		}
-		if err == nil {
-			return b, nil
+			if err == nil {
+				return b, nil
+			}
+			// Each attempt builds a new client; release the failed one.
+			if cerr := b.Close(); cerr != nil {
+				log.Printf("Closing failed backend client: %v", cerr)
+			}
 		}
 		if retryAttempts != -1 && attempt >= retryAttempts {
 			return nil, err

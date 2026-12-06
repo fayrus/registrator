@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.26](https://github.com/fayrus/registrator/releases/tag/v9.2.26) - 2026-12-06
+
+### Fixed
+- Failed backend connection attempts now close their client: with `-retry-attempts` against an unavailable etcd, CoreDNS, or ZooKeeper backend, each retry no longer leaks a client and its background goroutines ([#129](https://github.com/fayrus/registrator/issues/129))
+
 ### Changed
 - Workflows no longer keep the GitHub token in the checkout (`persist-credentials: false`); the publish workflow creates the release Git tag through the API instead of pushing with a persisted write token, every SonarCloud job declares read-only permissions, and `Lint (Actions)` now also audits the workflows with zizmor
 - The publish workflow updates the Docker Hub description with the same access token it uses to push the image, so only one Docker Hub credential is kept

@@ -22,6 +22,7 @@ type fakeEtcdClient struct {
 	lastKey   string
 	lastValue string
 	lastTTL   int64
+	closed    int
 }
 
 func (f *fakeEtcdClient) Get(ctx context.Context, key string, opts ...clientv3.OpOption) (*clientv3.GetResponse, error) {
@@ -54,6 +55,21 @@ func (f *fakeEtcdClient) Status(ctx context.Context, endpoint string) (*clientv3
 
 func (f *fakeEtcdClient) Endpoints() []string {
 	return []string{"127.0.0.1:2379"}
+}
+
+func (f *fakeEtcdClient) Close() error {
+	f.closed++
+	return nil
+}
+
+func TestClose_ClosesClient(t *testing.T) {
+	c := &fakeEtcdClient{}
+	if err := adapter(c).Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if c.closed != 1 {
+		t.Fatalf("client closed %d times, want 1", c.closed)
+	}
 }
 
 func testService() *bridge.Service {

@@ -5,7 +5,19 @@ import (
 
 	"github.com/fayrus/registrator/internal/bridge"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	clientv3 "go.etcd.io/etcd/client/v3"
 )
+
+func TestClose_ClosesClient(t *testing.T) {
+	// clientv3.New does not dial until the first request.
+	client, err := clientv3.New(clientv3.Config{Endpoints: []string{"127.0.0.1:1"}})
+	require.NoError(t, err)
+
+	a := &CoreDNSAdapter{client: client, prefix: "/skydns", zone: "local"}
+	require.NoError(t, a.Close())
+	assert.Error(t, client.Ctx().Err(), "client context is still active after Close")
+}
 
 func newTestAdapter(zone string) *CoreDNSAdapter {
 	return &CoreDNSAdapter{prefix: "/skydns", zone: zone}

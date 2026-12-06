@@ -19,6 +19,8 @@ type flakyFactory struct {
 	pingFails        int
 	newCalls         int
 	pingCalls        int
+	closeCalls       int
+	closeErr         error
 }
 
 func (f *flakyFactory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
@@ -49,6 +51,14 @@ func (a *flakyAdapter) Ping() error {
 	}
 
 	return nil
+}
+
+func (a *flakyAdapter) Close() error {
+	a.factory.mu.Lock()
+	defer a.factory.mu.Unlock()
+
+	a.factory.closeCalls++
+	return a.factory.closeErr
 }
 
 func (a *flakyAdapter) Register(service *bridge.Service) error {
@@ -97,6 +107,24 @@ func TestConnectWithRetryRetriesPingFailures(t *testing.T) {
 
 	testassert.Equal(t, 3, factory.newCalls)
 	testassert.Equal(t, 3, factory.pingCalls)
+	// The two adapters that failed Ping are closed; the returned one stays open.
+	testassert.Equal(t, 2, factory.closeCalls)
+}
+
+func TestConnectWithRetryKeepsRetryingWhenCloseFails(t *testing.T) {
+	factory := &flakyFactory{pingFails: 1, closeErr: errors.New("close failed")}
+	registered := bridge.AdapterFactories.Register(factory, "flaky-close")
+	require.True(t, registered)
+	t.Cleanup(func() {
+		bridge.AdapterFactories.Unregister("flaky-close")
+	})
+
+	b, err := connectWithRetry(nil, "flaky-close://", bridge.Config{}, 1, 0)
+	require.NoError(t, err)
+	require.NotNil(t, b)
+
+	testassert.Equal(t, 2, factory.newCalls)
+	testassert.Equal(t, 1, factory.closeCalls)
 }
 
 // go-dockerclient hands each event to listeners with a non-blocking send

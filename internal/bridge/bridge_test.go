@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -175,4 +176,29 @@ func TestNewService_ShortNetworkContainerReference(t *testing.T) {
 	assert.NoError(t, err)
 	assert.NotNil(t, svc)
 	assert.Equal(t, "172.17.0.9", svc.IP)
+}
+
+type closingAdapter struct {
+	recordingAdapter
+	closed   int
+	closeErr error
+}
+
+func (a *closingAdapter) Close() error {
+	a.closed++
+	return a.closeErr
+}
+
+func TestBridgeClose_ClosesAdapterThatHoldsAClient(t *testing.T) {
+	adapter := &closingAdapter{closeErr: errors.New("close failed")}
+	b := &Bridge{registry: adapter}
+
+	assert.EqualError(t, b.Close(), "close failed")
+	assert.Equal(t, 1, adapter.closed)
+}
+
+func TestBridgeClose_SkipsAdapterWithoutClose(t *testing.T) {
+	b := &Bridge{registry: &recordingAdapter{}}
+
+	assert.NoError(t, b.Close())
 }
