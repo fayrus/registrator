@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Workflows no longer keep the GitHub token in the checkout (`persist-credentials: false`); the publish workflow creates the release Git tag through the API instead of pushing with a persisted write token, every SonarCloud job declares read-only permissions, and `Lint (Actions)` now also audits the workflows with zizmor
+- The publish workflow updates the Docker Hub description with the same access token it uses to push the image, so only one Docker Hub credential is kept
 
 ## [v9.2.25](https://github.com/fayrus/registrator/releases/tag/v9.2.25) - 2026-12-06
 
