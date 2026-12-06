@@ -4,12 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Changed
-- The Docker Hub description shows the tags of the release being published (`vX.Y.Z`, `vX.Y`, `vX`) instead of a hardcoded example version
+## [v9.2.25](https://github.com/fayrus/registrator/releases/tag/v9.2.25) - 2026-12-06
 
 ### Fixed
-
 - Negative `-ttl`, `-ttl-refresh`, and `-resync` values are now rejected at startup instead of being silently accepted ([#117](https://github.com/fayrus/registrator/issues/117))
+
+### Changed
+- The Docker Hub description shows the tags of the release being published (`vX.Y.Z`, `vX.Y`, `vX`) instead of a hardcoded example version
 
 ## [v9.2.24](https://github.com/fayrus/registrator/releases/tag/v9.2.24) - 2026-12-05
 
@@ -402,7 +403,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.24...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.25...HEAD
 [v9.2.0]: https://github.com/fayrus/registrator/compare/v9.1.1...v9.2.0
 [v9.1.1]: https://github.com/fayrus/registrator/compare/v9.1.0...v9.1.1
 [v9.1.0]: https://github.com/fayrus/registrator/compare/v9.0.11...v9.1.0
