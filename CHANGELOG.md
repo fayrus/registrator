@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.27](https://github.com/fayrus/registrator/releases/tag/v9.2.27) - 2026-12-06
+
+### Changed
+- `golangci-lint` now checks formatting with `gofmt` and reports ineffectual assignments with `ineffassign`; the four files that were not `gofmt`-formatted are reformatted (no behavior change) ([#131](https://github.com/fayrus/registrator/issues/131))
+
 ## [v9.2.26](https://github.com/fayrus/registrator/releases/tag/v9.2.26) - 2026-12-06
 
 ### Fixed
