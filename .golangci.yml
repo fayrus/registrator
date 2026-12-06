@@ -6,3 +6,8 @@ linters:
     - govet
     - staticcheck
     - unused
+    - ineffassign
+
+formatters:
+  enable:
+    - gofmt
