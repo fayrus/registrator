@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	dockerapi "github.com/fsouza/go-dockerclient"
 	"github.com/fayrus/registrator/internal/bridge"
+	dockerapi "github.com/fsouza/go-dockerclient"
 )
 
 var Version string
