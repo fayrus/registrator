@@ -87,6 +87,36 @@ func useFakeConnect(t *testing.T, c *fakeZkClient) {
 	t.Cleanup(func() { zkConnect = orig })
 }
 
+func TestNew_ReturnsConnectError(t *testing.T) {
+	orig := zkConnect
+	zkConnect = func([]string, time.Duration) (zkClient, error) { return nil, errors.New("zk: bad server") }
+	t.Cleanup(func() { zkConnect = orig })
+
+	if _, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
+		t.Fatal("expected error, got nil")
+	}
+}
+
+func TestZkConnect_ReturnsClient(t *testing.T) {
+	// zk.Connect dials in the background, so no server is needed.
+	c, err := zkConnect([]string{"127.0.0.1:1"}, time.Second)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	c.Close()
+}
+
+func TestZkConnect_ReturnsDialError(t *testing.T) {
+	c, err := zkConnect([]string{"bad:host:port"}, time.Second)
+	if err == nil {
+		c.Close()
+		t.Fatal("expected error, got nil")
+	}
+	if c != nil {
+		t.Fatalf("client = %v, want nil", c)
+	}
+}
+
 func TestNew_ClosesConnectionWhenExistsFails(t *testing.T) {
 	c := newFakeClient()
 	c.existErr["/services"] = errors.New("zk: connection closed")
