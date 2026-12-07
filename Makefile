@@ -34,7 +34,11 @@ coverage-html:
 tidy:
 	go mod tidy
 
+binary: export OUTPUT ?= build/registrator
+binary:
+	CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -ldflags "-X main.Version=$$(cat VERSION)" -o ${OUTPUT} .
+
 docs-lock:
 	pip-compile --generate-hashes --output-file docs/requirements.txt docs/requirements.in
 
-.PHONY: local dev lint lint-output test coverage coverage-html tidy docs-lock
+.PHONY: local dev lint lint-output test coverage coverage-html tidy binary docs-lock
