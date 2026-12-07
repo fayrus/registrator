@@ -7,7 +7,6 @@ All notable changes to this project will be documented in this file.
 ### Added
 - New `binary` target in the Makefile builds the Registrator binary directly, outside of the Docker image, to `build/registrator` by default (override with `OUTPUT`). Optional `GOOS` and `GOARCH` environment variables select the target operating system and architecture.
 
-
 ### Fixed
 
 - Removed containers are now detected with `errors.As` so a wrapped `*dockerapi.NoSuchContainer` error is still recognized instead of being reported as an inspect error ([#118](https://github.com/fayrus/registrator/issues/118))
