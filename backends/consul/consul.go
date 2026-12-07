@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/fayrus/registrator/internal/bridge"
+	"github.com/google/shlex"
 	consulapi "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-cleanhttp"
-	"github.com/google/shlex"
 )
 
 const DefaultInterval = "10s"

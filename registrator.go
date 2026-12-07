@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	dockerapi "github.com/fsouza/go-dockerclient"
 	"github.com/fayrus/registrator/internal/bridge"
+	dockerapi "github.com/fsouza/go-dockerclient"
 )
 
 var Version string
@@ -44,9 +44,13 @@ func connectWithRetry(docker *dockerapi.Client, adapterURI string, config bridge
 		b, err := bridge.New(docker, adapterURI, config)
 		if err == nil {
 			err = b.Ping()
-		}
-		if err == nil {
-			return b, nil
+			if err == nil {
+				return b, nil
+			}
+			// Each attempt builds a new client; release the failed one.
+			if cerr := b.Close(); cerr != nil {
+				log.Printf("Closing failed backend client: %v", cerr)
+			}
 		}
 		if retryAttempts != -1 && attempt >= retryAttempts {
 			return nil, err
@@ -73,6 +77,9 @@ func validateArgs() {
 }
 
 func validateFlags() error {
+	if *refreshTtl < 0 || *refreshInterval < 0 || *resyncInterval < 0 {
+		return errors.New("-ttl, -ttl-refresh and -resync must not be negative")
+	}
 	if (*refreshTtl == 0 && *refreshInterval > 0) || (*refreshTtl > 0 && *refreshInterval == 0) {
 		return errors.New("-ttl and -ttl-refresh must be specified together or not at all")
 	}

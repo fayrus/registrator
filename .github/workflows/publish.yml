@@ -38,6 +38,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Released version tags are immutable: fail before building rather than
       # overwrite an image that deployments or rollbacks may already pin.
@@ -76,6 +78,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: 🏷️ Read version
         id: version
@@ -163,6 +167,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: 🛡️ Scan image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -195,7 +201,7 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: 🐳 Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -233,25 +239,23 @@ jobs:
           fi
           echo "fayrus/registrator:${VERSION} points to the scanned digest ${DIGEST}."
 
+      # Created through the API so the checkout does not need to keep a
+      # write token. The ref lookup matches the exact tag: 404 means missing.
       - name: 🔖 Create git tag
         id: git_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          VERSION=$(cat VERSION)
-          # --exit-code: 0 when the tag exists, 2 when it does not; anything
-          # else is a failure and must not be read as "tag missing".
-          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
+          if out=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${VERSION}" 2>&1); then
             echo "created=false" >> "$GITHUB_OUTPUT"
-          else
-            status=$?
-            if [ "$status" -ne 2 ]; then
-              echo "::error::git ls-remote failed with exit code ${status} while checking tag ${VERSION}."
-              exit 1
-            fi
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git tag "$VERSION"
-            git push origin "$VERSION"
+          elif grep -q "HTTP 404" <<< "$out"; then
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${VERSION}" -f sha="${GITHUB_SHA}" --silent
             echo "created=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not check whether tag ${VERSION} exists: ${out}"
+            exit 1
           fi
 
       # The README shows the tags of this release instead of hardcoded examples.
@@ -268,33 +272,44 @@ jobs:
             exit 1
           fi
 
+      # Updating the description needs the "Read, Write, Delete" token scope.
       - name: 📝 Update Docker Hub description
         id: dockerhub
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: fayrus/registrator
           readme-filepath: ${{ runner.temp }}/DOCKERHUB.md
           short-description: "Registers Docker containers in Consul, etcd, CoreDNS, or ZooKeeper automatically"
 
       - name: 📋 Publish summary
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          VERSION: ${{ needs.build.outputs.version }}
+          MAJOR: ${{ needs.build.outputs.major }}
+          MINOR: ${{ needs.build.outputs.minor }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          BASE_DIGEST: ${{ needs.build.outputs.base_digest }}
+          TAG_CREATED: ${{ steps.git_tag.outputs.created }}
+          DOCKERHUB_OUTCOME: ${{ steps.dockerhub.outcome }}
+          VULNERABLE_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_vulnerable_image || false }}
         run: |
           {
             echo "## Publish summary"
             echo
             echo "| Field | Value |"
             echo "| --- | --- |"
-            echo "| Job status | ${{ job.status }} |"
-            echo "| Version | ${{ needs.build.outputs.version }} |"
-            echo "| Major tag | ${{ needs.build.outputs.major }} |"
-            echo "| Minor tag | ${{ needs.build.outputs.minor }} |"
+            echo "| Job status | ${JOB_STATUS} |"
+            echo "| Version | ${VERSION} |"
+            echo "| Major tag | ${MAJOR} |"
+            echo "| Minor tag | ${MINOR} |"
             echo "| Image | fayrus/registrator |"
-            echo "| Published tags | latest, ${{ needs.build.outputs.version }}, ${{ needs.build.outputs.minor }}, ${{ needs.build.outputs.major }} |"
-            echo "| Image digest (scanned and published) | ${{ needs.build.outputs.digest }} |"
-            echo "| Runtime base digest | cgr.dev/chainguard/static@${{ needs.build.outputs.base_digest }} |"
-            echo "| Git tag created | ${{ steps.git_tag.outputs.created }} |"
-            echo "| Docker Hub description update | ${{ steps.dockerhub.outcome }} |"
-            echo "| Vulnerable image override | ${{ github.event_name == 'workflow_dispatch' && inputs.allow_vulnerable_image || false }} |"
+            echo "| Published tags | latest, ${VERSION}, ${MINOR}, ${MAJOR} |"
+            echo "| Image digest (scanned and published) | ${DIGEST} |"
+            echo "| Runtime base digest | cgr.dev/chainguard/static@${BASE_DIGEST} |"
+            echo "| Git tag created | ${TAG_CREATED} |"
+            echo "| Docker Hub description update | ${DOCKERHUB_OUTCOME} |"
+            echo "| Vulnerable image override | ${VULNERABLE_OVERRIDE} |"
           } >> "$GITHUB_STEP_SUMMARY"

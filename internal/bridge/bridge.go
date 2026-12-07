@@ -115,6 +115,14 @@ func (b *Bridge) Ping() error {
 	return b.registry.Ping()
 }
 
+// Close releases the registry client when the adapter holds one.
+func (b *Bridge) Close() error {
+	if c, ok := b.registry.(io.Closer); ok {
+		return c.Close()
+	}
+	return nil
+}
+
 func (b *Bridge) Add(containerId string) {
 	b.Lock()
 	defer b.Unlock()

@@ -23,26 +23,45 @@ type zkClient interface {
 	Delete(path string, version int32) error
 	Children(path string) ([]string, *zk.Stat, error)
 	Get(path string) ([]byte, *zk.Stat, error)
+	Close()
+}
+
+// zkConnect dials ZooKeeper; tests replace it with a fake client.
+var zkConnect = func(servers []string, timeout time.Duration) (zkClient, error) {
+	c, _, err := zk.Connect(servers, timeout)
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 type Factory struct{}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
-	c, _, err := zk.Connect([]string{uri.Host}, (time.Second * 10))
+	c, err := zkConnect([]string{uri.Host}, (time.Second * 10))
 	if err != nil {
 		return nil, err
 	}
-	exists, _, err := c.Exists(uri.Path)
-	if err != nil {
+	if err := ensurePath(c, uri.Path); err != nil {
+		c.Close()
 		return nil, err
-	}
-	if !exists {
-		_, err = c.Create(uri.Path, []byte{}, 0, zk.WorldACL(zk.PermAll))
-		if err != nil {
-			return nil, err
-		}
 	}
 	return &ZkAdapter{client: c, path: uri.Path}, nil
+}
+
+func ensurePath(c zkClient, p string) error {
+	exists, _, err := c.Exists(p)
+	if err != nil || exists {
+		return err
+	}
+	_, err = c.Create(p, []byte{}, 0, zk.WorldACL(zk.PermAll))
+	return err
+}
+
+// Close releases the ZooKeeper connection.
+func (r *ZkAdapter) Close() error {
+	r.client.Close()
+	return nil
 }
 
 type ZkAdapter struct {

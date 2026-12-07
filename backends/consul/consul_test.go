@@ -10,10 +10,10 @@ import (
 
 func newTestService(attrs map[string]string) *bridge.Service {
 	return &bridge.Service{
-		ID:   "test-id",
-		Name: "test-svc",
-		IP:   "127.0.0.1",
-		Port: 8080,
+		ID:    "test-id",
+		Name:  "test-svc",
+		IP:    "127.0.0.1",
+		Port:  8080,
 		Attrs: attrs,
 		Origin: bridge.ServicePort{
 			ContainerID: "abcdef123456789",
@@ -142,8 +142,8 @@ func TestBuildCheck_HTTPSMethod(t *testing.T) {
 
 func TestBuildCheck_DeregisterAfter(t *testing.T) {
 	svc := newTestService(map[string]string{
-		"check_http":              "/health",
-		"check_deregister_after":  "10m",
+		"check_http":             "/health",
+		"check_deregister_after": "10m",
 	})
 	check := adapter().buildCheck(svc)
 	assert.Equal(t, "10m", check.DeregisterCriticalServiceAfter)

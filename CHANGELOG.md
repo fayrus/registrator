@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.27](https://github.com/fayrus/registrator/releases/tag/v9.2.27) - 2026-12-06
+
+### Changed
+- `golangci-lint` now checks formatting with `gofmt` and reports ineffectual assignments with `ineffassign`; the four files that were not `gofmt`-formatted are reformatted (no behavior change) ([#131](https://github.com/fayrus/registrator/issues/131))
+
+## [v9.2.26](https://github.com/fayrus/registrator/releases/tag/v9.2.26) - 2026-12-06
+
+### Fixed
+- Failed backend connection attempts now close their client: with `-retry-attempts` against an unavailable etcd, CoreDNS, or ZooKeeper backend, each retry no longer leaks a client and its background goroutines ([#129](https://github.com/fayrus/registrator/issues/129))
+
+### Changed
+- Workflows no longer keep the GitHub token in the checkout (`persist-credentials: false`); the publish workflow creates the release Git tag through the API instead of pushing with a persisted write token, every SonarCloud job declares read-only permissions, and `Lint (Actions)` now also audits the workflows with zizmor
+- The publish workflow updates the Docker Hub description with the same access token it uses to push the image, so only one Docker Hub credential is kept
+
+## [v9.2.25](https://github.com/fayrus/registrator/releases/tag/v9.2.25) - 2026-12-06
+
+### Fixed
+- Negative `-ttl`, `-ttl-refresh`, and `-resync` values are now rejected at startup instead of being silently accepted ([#117](https://github.com/fayrus/registrator/issues/117))
+
 ### Changed
 - The Docker Hub description shows the tags of the release being published (`vX.Y.Z`, `vX.Y`, `vX`) instead of a hardcoded example version
 
@@ -401,7 +420,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.24...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.25...HEAD
 [v9.2.0]: https://github.com/fayrus/registrator/compare/v9.1.1...v9.2.0
 [v9.1.1]: https://github.com/fayrus/registrator/compare/v9.1.0...v9.1.1
 [v9.1.0]: https://github.com/fayrus/registrator/compare/v9.0.11...v9.1.0

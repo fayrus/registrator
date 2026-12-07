@@ -19,6 +19,8 @@ type flakyFactory struct {
 	pingFails        int
 	newCalls         int
 	pingCalls        int
+	closeCalls       int
+	closeErr         error
 }
 
 func (f *flakyFactory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
@@ -49,6 +51,14 @@ func (a *flakyAdapter) Ping() error {
 	}
 
 	return nil
+}
+
+func (a *flakyAdapter) Close() error {
+	a.factory.mu.Lock()
+	defer a.factory.mu.Unlock()
+
+	a.factory.closeCalls++
+	return a.factory.closeErr
 }
 
 func (a *flakyAdapter) Register(service *bridge.Service) error {
@@ -97,6 +107,24 @@ func TestConnectWithRetryRetriesPingFailures(t *testing.T) {
 
 	testassert.Equal(t, 3, factory.newCalls)
 	testassert.Equal(t, 3, factory.pingCalls)
+	// The two adapters that failed Ping are closed; the returned one stays open.
+	testassert.Equal(t, 2, factory.closeCalls)
+}
+
+func TestConnectWithRetryKeepsRetryingWhenCloseFails(t *testing.T) {
+	factory := &flakyFactory{pingFails: 1, closeErr: errors.New("close failed")}
+	registered := bridge.AdapterFactories.Register(factory, "flaky-close")
+	require.True(t, registered)
+	t.Cleanup(func() {
+		bridge.AdapterFactories.Unregister("flaky-close")
+	})
+
+	b, err := connectWithRetry(nil, "flaky-close://", bridge.Config{}, 1, 0)
+	require.NoError(t, err)
+	require.NotNil(t, b)
+
+	testassert.Equal(t, 2, factory.newCalls)
+	testassert.Equal(t, 1, factory.closeCalls)
 }
 
 // go-dockerclient hands each event to listeners with a non-blocking send
@@ -116,4 +144,68 @@ func TestEventsChannel_KeepsBurstWhileLoopIsBusy(t *testing.T) {
 	}
 
 	testassert.Equal(t, burst, delivered, "events sent while nobody is receiving are dropped")
+}
+
+func TestValidateFlagsRejectsNegativeTtlValues(t *testing.T) {
+	// validateFlags reads the flag values, so save and restore them.
+	origTtl, origRefresh, origResync := *refreshTtl, *refreshInterval, *resyncInterval
+	t.Cleanup(func() {
+		*refreshTtl, *refreshInterval, *resyncInterval = origTtl, origRefresh, origResync
+	})
+
+	tests := []struct {
+		name    string
+		ttl     int
+		refresh int
+		resync  int
+		wantErr bool
+	}{
+		{
+			name:    "negative ttl",
+			ttl:     -1,
+			refresh: 0,
+			resync:  0,
+			wantErr: true,
+		},
+		{
+			name:    "negative ttl-refresh",
+			ttl:     0,
+			refresh: -1,
+			resync:  0,
+			wantErr: true,
+		},
+		{
+			name:    "negative resync",
+			ttl:     0,
+			refresh: 0,
+			resync:  -1,
+			wantErr: true,
+		},
+		{
+			name:    "zero values pass",
+			ttl:     0,
+			refresh: 0,
+			resync:  0,
+			wantErr: false,
+		},
+		{
+			name:    "valid ttl pair passes",
+			ttl:     30,
+			refresh: 10,
+			resync:  60,
+			wantErr: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			*refreshTtl, *refreshInterval, *resyncInterval = tc.ttl, tc.refresh, tc.resync
+			err := validateFlags()
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
