@@ -182,6 +182,7 @@ func TestNew_SelectsClientFromVersion(t *testing.T) {
 		wantV0  bool
 	}{
 		{name: "v0.4", version: "etcd 0.4.6", wantV0: true},
+		{name: "v0.4 with v prefix", version: "etcd v0.4.6", wantV0: true},
 		{name: "v2", version: `{"etcdserver":"3.5.17","etcdcluster":"3.5.0"}`, wantV0: false},
 		{name: "v2 with 0.4", version: `{"etcdserver":"2.0.4","etcdcluster":"2.0.0"}`, wantV0: false},
 	}

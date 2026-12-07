@@ -53,7 +53,8 @@ func isLegacyVersion(body []byte) bool {
 	if err := json.Unmarshal(body, &v); err == nil {
 		return strings.HasPrefix(v.Server, "0.4.")
 	}
-	return strings.HasPrefix(strings.TrimSpace(string(body)), "etcd 0.4.")
+	text := strings.TrimSpace(string(body))
+	return strings.HasPrefix(text, "etcd 0.4.") || strings.HasPrefix(text, "etcd v0.4.")
 }
 
 const versionCheckTimeout = 5 * time.Second
