@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Added
 - New `binary` target in the Makefile builds the Registrator binary directly, outside of the Docker image, to `build/registrator` by default (override with `OUTPUT`). Optional `GOOS` and `GOARCH` environment variables select the target operating system and architecture.
 
+### Fixed
+- The `etcd-legacy` backend no longer picks the etcd 0.4 client for newer servers whose version merely contains `0.4`, such as `2.0.4`; error responses and replies over 64 KB from `/version` are now reported as errors ([#120](https://github.com/fayrus/registrator/issues/120))
+
 ## [v9.2.27](https://github.com/fayrus/registrator/releases/tag/v9.2.27) - 2026-12-06
 
 ### Changed

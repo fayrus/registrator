@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,6 +183,7 @@ func TestNew_SelectsClientFromVersion(t *testing.T) {
 	}{
 		{name: "v0.4", version: "etcd 0.4.6", wantV0: true},
 		{name: "v2", version: `{"etcdserver":"3.5.17","etcdcluster":"3.5.0"}`, wantV0: false},
+		{name: "v2 with 0.4", version: `{"etcdserver":"2.0.4","etcdcluster":"2.0.0"}`, wantV0: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -227,5 +229,33 @@ func TestServices_ReturnsErrorOnGetFail(t *testing.T) {
 	}).Services()
 	if err == nil {
 		t.Fatal("expected error, got nil")
+	}
+}
+
+func TestNew_ReturnsErrorOnBadVersionReply(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{name: "status 500", status: http.StatusInternalServerError, body: "etcd 0.4.6"},
+		{name: "reply too big", status: http.StatusOK, body: strings.Repeat("a", maxVersionSize+1)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+
+			uri, err := url.Parse("etcd-legacy://" + srv.Listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := new(Factory).New(uri); err == nil {
+				t.Fatal("expected error, got nil")
+			}
+		})
 	}
 }
