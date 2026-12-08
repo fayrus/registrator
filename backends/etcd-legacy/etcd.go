@@ -1,14 +1,15 @@
 package etcdlegacy
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	etcd2 "github.com/coreos/go-etcd/etcd"
@@ -36,7 +37,7 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 		return nil, fmt.Errorf("etcd-legacy: error retrieving version: %w", err)
 	}
 
-	if match, _ := regexp.Match("0\\.4\\.*", body); match {
+	if isLegacyVersion(body) {
 		log.Println("etcd-legacy: using v0 client")
 		return &EtcdAdapter{client: etcd.NewClient(urls), path: uri.Path}, nil
 	}
@@ -44,7 +45,22 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	return &EtcdAdapter{client2: etcd2.NewClient(urls), path: uri.Path}, nil
 }
 
+// isLegacyVersion reports whether a /version reply comes from an etcd 0.4 server.
+func isLegacyVersion(body []byte) bool {
+	var v struct {
+		Server string `json:"etcdserver"`
+	}
+	if err := json.Unmarshal(body, &v); err == nil {
+		return strings.HasPrefix(v.Server, "0.4.")
+	}
+	text := strings.TrimSpace(string(body))
+	return strings.HasPrefix(text, "etcd 0.4.") || strings.HasPrefix(text, "etcd v0.4.")
+}
+
 const versionCheckTimeout = 5 * time.Second
+
+// maxVersionSize is far larger than any real /version reply.
+const maxVersionSize = 64 << 10
 
 func fetchVersion(client *http.Client, baseURL string) ([]byte, error) {
 	res, err := client.Get(baseURL + "/version")
@@ -52,7 +68,19 @@ func fetchVersion(client *http.Client, baseURL string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = res.Body.Close() }()
-	return io.ReadAll(res.Body)
+
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return nil, fmt.Errorf("unexpected status: %s", res.Status)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxVersionSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxVersionSize {
+		return nil, fmt.Errorf("version reply is larger than %d bytes", maxVersionSize)
+	}
+	return body, nil
 }
 
 type EtcdAdapter struct {
