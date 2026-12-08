@@ -227,7 +227,8 @@ func (b *Bridge) retryPending() {
 // A container that no longer exists is not running.
 func (b *Bridge) containerRunning(containerID string) (bool, error) {
 	container, err := b.docker.InspectContainerWithOptions(dockerapi.InspectContainerOptions{ID: containerID})
-	if _, ok := err.(*dockerapi.NoSuchContainer); ok {
+	var noSuch *dockerapi.NoSuchContainer
+	if errors.As(err, &noSuch) {
 		return false, nil
 	}
 	if err != nil {
@@ -772,7 +773,8 @@ const (
 func (b *Bridge) exitAction(containerId string) exitAction {
 	always := b.config.DeregisterCheck == "always"
 	container, err := b.docker.InspectContainerWithOptions(dockerapi.InspectContainerOptions{ID: containerId})
-	if _, ok := err.(*dockerapi.NoSuchContainer); ok {
+	var noSuch *dockerapi.NoSuchContainer
+	if errors.As(err, &noSuch) {
 		// the container has already been removed from Docker
 		// e.g. probabably run with "--rm" to remove immediately
 		// so its exit code is not accessible

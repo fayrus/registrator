@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.29](https://github.com/fayrus/registrator/releases/tag/v9.2.29) - 2026-12-07
+
+### Fixed
+- Removed containers are detected with `errors.As`, so a wrapped `*dockerapi.NoSuchContainer` error is still recognized as a removed container instead of an inspect error; no behavior change with the current Docker client ([#118](https://github.com/fayrus/registrator/issues/118))
+
 ## [v9.2.28](https://github.com/fayrus/registrator/releases/tag/v9.2.28) - 2026-12-07
 
 ### Added
