@@ -17,6 +17,7 @@ Usage of /bin/registrator:
   -retry-attempts=0:        Max retry attempts to establish a connection with the backend. Use -1 for infinite retries
   -retry-interval=2000:     Interval (in milliseconds) between retry attempts
   -tags="":                 Append tags for all registered services (supports Go template)
+  -trim-service-tags=false: Trim leading and trailing whitespace from each container service tag
   -ttl=0:                   TTL for services (default is no expiry)
   -ttl-refresh=0:           Frequency with which service TTLs are refreshed
 ```
@@ -56,6 +57,16 @@ Registrator reads configuration from container environment variables prefixed wi
 | `SERVICE_NAME` | Override the service name |
 | `SERVICE_TAGS` | Comma-separated tags. Supports Go templates (e.g. `{{.Config.Hostname}}`) |
 | `SERVICE_IGNORE` | Ignore this container entirely |
+
+Enable `-trim-service-tags` to trim each tag from container labels or environment variables after template expansion and comma splitting. For example, a Compose label written as a folded YAML scalar registers `web`, `api`, and `v1` with this flag enabled.
+
+```yaml
+labels:
+  SERVICE_TAGS: >-
+    web,
+    api,
+    v1
+```
 
 ### Per-port variables
 

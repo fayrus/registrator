@@ -26,6 +26,7 @@ type Config struct {
 	UseIpFromLabel  string
 	IpFromContainer bool
 	ForceTags       string
+	TrimServiceTags bool
 	RefreshTtl      int
 	RefreshInterval int
 	DeregisterCheck string

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Added new config option `-trim-service-tags` to trim leading and trailing whitespace from `SERVICE_TAGS` CSV items. This is useful when specifying `SERVICE_TAGS` as a multiline yaml string (`SERVICE_TAGS: >-`), as doing so introduces a space character between each joined line.
+
 ## [v9.2.30](https://github.com/fayrus/registrator/releases/tag/v9.2.30) - 2026-12-11
 
 ### Security

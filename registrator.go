@@ -24,6 +24,7 @@ var ipFromContainer = flag.Bool("ip-from-container", false, "Use container IP in
 var refreshInterval = flag.Int("ttl-refresh", 0, "Frequency with which service TTLs are refreshed")
 var refreshTtl = flag.Int("ttl", 0, "TTL for services (default is no expiry)")
 var forceTags = flag.String("tags", "", "Append tags for all registered services (supports Go template)")
+var trimServiceTags = flag.Bool("trim-service-tags", false, "Trim leading and trailing whitespace from each container service tag")
 var resyncInterval = flag.Int("resync", 0, "Frequency with which services are resynchronized")
 var deregister = flag.String("deregister", "always", "Deregister exited services \"always\" or \"on-success\"")
 var retryAttempts = flag.Int("retry-attempts", 0, "Max retry attempts to establish a connection with the backend. Use -1 for infinite retries")
@@ -206,6 +207,7 @@ func main() {
 		UseIpFromLabel:  *useIpFromLabel,
 		IpFromContainer: *ipFromContainer,
 		ForceTags:       *forceTags,
+		TrimServiceTags: *trimServiceTags,
 		RefreshTtl:      *refreshTtl,
 		RefreshInterval: *refreshInterval,
 		DeregisterCheck: *deregister,
