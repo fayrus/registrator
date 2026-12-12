@@ -10,7 +10,7 @@
 # `trivy` with publish.yml, `actionlint` with ci.yml.
 
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 golangci-lint = "2.15.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
 trivy = "0.76.2"

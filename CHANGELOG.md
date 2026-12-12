@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.2.30](https://github.com/fayrus/registrator/releases/tag/v9.2.30) - 2026-12-11
+
+### Security
+- Bumped Go `1.27.4` → `1.27.5` to address GO-2026-7052 and GO-2026-7051 (`net/http`), GO-2026-7049 (`net/http` HTTPS proxy connection pooling), and GO-2026-7038 (`encoding/json`) ([#137](https://github.com/fayrus/registrator/issues/137))
+- Upgraded `golang.org/x/net` v0.62.0 → v0.64.0 (with `golang.org/x/sys` v0.50.0 and `golang.org/x/text` v0.44.0) to address GO-2026-7052 and GO-2026-7051
+
 ## [v9.2.29](https://github.com/fayrus/registrator/releases/tag/v9.2.29) - 2026-12-07
 
 ### Fixed
