@@ -4,8 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.0](https://github.com/fayrus/registrator/releases/tag/v9.3.0) - 2026-12-11
+
 ### Added
-- Added new config option `-trim-service-tags` to trim leading and trailing whitespace from `SERVICE_TAGS` CSV items. This is useful when specifying `SERVICE_TAGS` as a multiline yaml string (`SERVICE_TAGS: >-`), as doing so introduces a space character between each joined line.
+- Added new config option `-trim-service-tags` to trim leading and trailing whitespace from `SERVICE_TAGS` CSV items. This is useful when specifying `SERVICE_TAGS` as a multiline yaml string (`SERVICE_TAGS: >-`), as doing so introduces a space character between each joined line ([#136](https://github.com/fayrus/registrator/issues/136))
 
 ### Changed
 - CI tools updated: golangci-lint 2.15.0 → 2.16.0, govulncheck 1.10.0 → 1.11.0, and Trivy 0.76.2 → 0.77.0 ([#139](https://github.com/fayrus/registrator/issues/139))
