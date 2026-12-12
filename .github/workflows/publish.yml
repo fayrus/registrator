@@ -175,7 +175,7 @@ jobs:
         env:
           TRIVY_PLATFORM: ${{ matrix.platform }}
         with:
-          version: v0.76.2
+          version: v0.77.0
           image-ref: fayrus/registrator@${{ needs.build.outputs.digest }}
           format: sarif
           output: trivy-results.sarif

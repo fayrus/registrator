@@ -8,7 +8,7 @@ Never include secret values, tokens, or credentials in issues, pull requests, lo
 
 ## Getting started
 
-You need Go 1.27.5 and golangci-lint v2.15.0, the versions CI uses. With [mise](https://mise.jdx.dev/), `mise install` installs them and the other pinned tools from `mise.toml`.
+You need Go 1.27.5 and golangci-lint v2.16.0, the versions CI uses. With [mise](https://mise.jdx.dev/), `mise install` installs them and the other pinned tools from `mise.toml`.
 
 ```bash
 make test    # run the test suite with the race detector
