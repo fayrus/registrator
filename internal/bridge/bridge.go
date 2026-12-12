@@ -510,10 +510,10 @@ func (b *Bridge) newService(port ServicePort, isgroup bool) (*Service, error) {
 
 	b.resolveServiceIP(service, port, container)
 
-	ForceTags := b.config.ForceTags
-	if len(ForceTags) != 0 {
+	forceTags := b.config.ForceTags
+	if len(forceTags) != 0 {
 		var err error
-		ForceTags, err = executeTagTemplate(ForceTags, container)
+		forceTags, err = executeTagTemplate(forceTags, container)
 		if err != nil {
 			return nil, fmt.Errorf("force tags template failed: %w", err)
 		}
@@ -526,14 +526,18 @@ func (b *Bridge) newService(port ServicePort, isgroup bool) (*Service, error) {
 		if err != nil {
 			return nil, fmt.Errorf("service tags template failed: %w", err)
 		}
-		metadata["tags"] = serviceTags
 	}
 
+	tags := recParseEscapedComma(serviceTags)
+	if b.config.TrimServiceTags {
+		for i, tag := range tags {
+			tags[i] = strings.TrimSpace(tag)
+		}
+	}
+	service.Tags = append(tags, recParseEscapedComma(forceTags)...)
 	if port.PortType == "udp" {
-		service.Tags = combineTags(mapDefault(metadata, "tags", ""), ForceTags, "udp")
+		service.Tags = append(service.Tags, "udp")
 		service.ID = service.ID + ":udp"
-	} else {
-		service.Tags = combineTags(mapDefault(metadata, "tags", ""), ForceTags)
 	}
 
 	if id := mapDefault(metadata, "id", ""); id != "" {

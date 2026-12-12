@@ -50,14 +50,6 @@ func recParseEscapedComma(str string) []string {
 	return []string{str}
 }
 
-func combineTags(tagParts ...string) []string {
-	tags := make([]string, 0)
-	for _, element := range tagParts {
-		tags = append(tags, recParseEscapedComma(element)...)
-	}
-	return tags
-}
-
 var knownProtocols = map[string]bool{"tcp": true, "udp": true}
 
 func portInRange(portRange, port string) bool {

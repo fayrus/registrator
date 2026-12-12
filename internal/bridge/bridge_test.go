@@ -145,6 +145,37 @@ func TestNewService_InvalidPortTagsOnlyFailAffectedService(t *testing.T) {
 	assert.Equal(t, []string{"ok"}, validService.Tags)
 }
 
+func TestNewService_TrimServiceTags(t *testing.T) {
+	container := minimalContainer("192.168.1.10", "172.17.0.5")
+	container.Config.Hostname = " api "
+	container.Config.Labels = map[string]string{
+		"SERVICE_TAGS": ` web , {{.Config.Hostname}}, key=value\, more `,
+	}
+	port := ServicePort{
+		HostIP:      "192.168.1.10",
+		ExposedPort: "8080",
+		PortType:    "udp",
+		container:   container,
+	}
+
+	for _, tt := range []struct {
+		name string
+		trim bool
+		want []string
+	}{
+		{"disabled", false, []string{" key=value, more ", "  api ", " web ", " global ", "udp"}},
+		{"enabled", true, []string{"key=value, more", "api", "web", " global ", "udp"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newTestBridge(Config{ForceTags: " global ", TrimServiceTags: tt.trim})
+			service, err := b.newService(port, false)
+			if assert.NoError(t, err) {
+				assert.Equal(t, tt.want, service.Tags)
+			}
+		})
+	}
+}
+
 func TestNewService_ShortNetworkContainerReference(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/containers/db/json") {
