@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- CI tools updated: golangci-lint 2.15.0 → 2.16.0, govulncheck 1.10.0 → 1.11.0, and Trivy 0.76.2 → 0.77.0 ([#139](https://github.com/fayrus/registrator/issues/139))
+
 ## [v9.2.30](https://github.com/fayrus/registrator/releases/tag/v9.2.30) - 2026-12-11
 
 ### Security
