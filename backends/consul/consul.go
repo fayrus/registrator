@@ -18,12 +18,9 @@ import (
 
 const DefaultInterval = "10s"
 
-// requestTimeout bounds each call to the Consul agent, so an agent that stops
-// answering cannot hold the bridge lock indefinitely. Tests lower it.
-// shortcut: fixed value without a flag; add one if operators need to tune it.
+// shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
 var requestTimeout = 10 * time.Second
 
-// queryOptions returns options whose context expires after requestTimeout.
 func queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	return (&consulapi.QueryOptions{}).WithContext(ctx), cancel

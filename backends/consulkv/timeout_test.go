@@ -8,15 +8,12 @@ import (
 	"time"
 )
 
-// newHungAdapter builds the adapter through the factory against a Consul API
-// that accepts requests and never answers, as when packets are dropped, or
-// (stallBody) that stops in the middle of the response body.
+// Accepts requests and never answers, or (stallBody) stops mid-body.
 func newHungAdapter(t *testing.T, stallBody bool) *ConsulKVAdapter {
 	t.Helper()
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if stallBody {
-			// Send the headers and part of the body, then stop.
 			w.Header().Set("Content-Length", "1000")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte("{"))

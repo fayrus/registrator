@@ -32,9 +32,7 @@ type statusAPI interface {
 	LeaderWithQueryOptions(q *consulapi.QueryOptions) (string, error)
 }
 
-// requestTimeout bounds each call to Consul, so a Consul that stops answering
-// cannot hold the bridge lock indefinitely. Tests lower it.
-// shortcut: fixed value without a flag; add one if operators need to tune it.
+// shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
 var requestTimeout = 10 * time.Second
 
 func queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {

@@ -50,21 +50,13 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	return &EtcdAdapter{client2: client, path: uri.Path}, nil
 }
 
-// requestTimeout bounds each etcd request, including reading the response
-// body, so an etcd that stops answering cannot hold the bridge lock
-// indefinitely. The go-etcd clients retry a failed request on each cluster
-// member up to twice. Tests lower it.
-// shortcut: fixed value without a flag; add one if operators need to tune it.
+// shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
 var requestTimeout = 10 * time.Second
 
-// clientDialTimeout matches the go-etcd clients' default dial timeout, which
-// SetTransport would otherwise drop.
+// go-etcd's default dial timeout, which SetTransport drops.
 const clientDialTimeout = time.Second
 
-// newTransport returns the HTTP transport for the go-etcd clients. The clients
-// only accept an *http.Transport, so the request deadline is set on the
-// connection: keep-alives are off, each connection carries one request, and
-// its deadline bounds the whole exchange.
+// One request per connection, so the connection deadline bounds the whole request.
 func newTransport() *http.Transport {
 	dialer := &net.Dialer{Timeout: clientDialTimeout}
 	return &http.Transport{
