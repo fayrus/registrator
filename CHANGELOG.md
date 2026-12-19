@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Release images are signed with cosign and carry a signed SLSA build provenance attestation, both keyless and bound to the publish workflow; the security policy and the Docker Hub page show how to verify them ([#148](https://github.com/fayrus/registrator/issues/148))
+
 ## [v9.3.3](https://github.com/fayrus/registrator/releases/tag/v9.3.3) - 2026-12-19
 
 ### Fixed

@@ -17,6 +17,8 @@ Version tags are available to pin to a specific release:
 | `v9.2` | Latest patch in minor series |
 | `v9` | Latest patch in major series |
 
+Release images are signed. To check that an image was published by this repository's release workflow, see [Verifying images](https://github.com/fayrus/registrator/security/policy) in the security policy.
+
 ## Basic usage
 
 Registrator needs access to the Docker socket and must run with `--net=host` to detect the host IP:

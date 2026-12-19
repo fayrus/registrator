@@ -86,7 +86,22 @@ Per-container settings such as `SERVICE_NAME`, `SERVICE_TAGS`, and health checks
 - Runtime image: [Chainguard `static`](https://images.chainguard.dev/directory/image/static/overview), containing only the statically linked `registrator` binary; no shell or package manager.
 - Each release is built once, and every platform of that exact image is scanned with Trivy before any tag points to it; a release with fixable HIGH or CRITICAL vulnerabilities is not published. The runtime base digest is recorded in the `org.opencontainers.image.base.digest` label.
 - Go code, modules, and the toolchain are checked with `govulncheck` on every pull request and daily.
+- Each release is signed with [cosign](https://docs.sigstore.dev/cosign/) and carries a signed SLSA build provenance attestation. Both are keyless: the Sigstore certificate names the publish workflow of this repository, so no signing key exists that could leak.
 - Report vulnerabilities privately as described in the [security policy](https://github.com/fayrus/registrator/security/policy).
+
+### Verify an image
+
+```sh
+cosign verify docker.io/fayrus/registrator:{{VERSION}} \
+  --certificate-identity https://github.com/fayrus/registrator/.github/workflows/publish.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+gh attestation verify oci://docker.io/fayrus/registrator:{{VERSION}} \
+  --repo fayrus/registrator \
+  --signer-workflow fayrus/registrator/.github/workflows/publish.yml
+```
+
+The SLSA provenance listed under *Security metadata* on this page is the unsigned copy recorded by the image build; use the commands above to check authenticity. Images up to `v9.3.3` are not signed.
 
 ## License
 
