@@ -67,6 +67,8 @@ The legacy `etcd-legacy://` backend supports `-cleanup` by recursively listing s
 
 `etcd-legacy://` always connects over plain HTTP and does not support TLS. Use `etcd://` if your etcd cluster requires TLS.
 
+Each `etcd-legacy://` request, including reading the response, is limited to 10 seconds, and uses a new connection. The client retries a failed request on each cluster member up to twice, so one call can take longer when several members do not answer.
+
 ## Migrating from v9.0.x
 
 The backend URI schemes were renamed in v9.1.0 to eliminate a long-standing naming confusion:

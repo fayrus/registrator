@@ -1,6 +1,7 @@
 package etcdlegacy
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -39,10 +40,47 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 
 	if isLegacyVersion(body) {
 		log.Println("etcd-legacy: using v0 client")
-		return &EtcdAdapter{client: etcd.NewClient(urls), path: uri.Path}, nil
+		client := etcd.NewClient(urls)
+		client.SetTransport(newTransport())
+		return &EtcdAdapter{client: client, path: uri.Path}, nil
 	}
 
-	return &EtcdAdapter{client2: etcd2.NewClient(urls), path: uri.Path}, nil
+	client := etcd2.NewClient(urls)
+	client.SetTransport(newTransport())
+	return &EtcdAdapter{client2: client, path: uri.Path}, nil
+}
+
+// requestTimeout bounds each etcd request, including reading the response
+// body, so an etcd that stops answering cannot hold the bridge lock
+// indefinitely. The go-etcd clients retry a failed request on each cluster
+// member up to twice. Tests lower it.
+// shortcut: fixed value without a flag; add one if operators need to tune it.
+var requestTimeout = 10 * time.Second
+
+// clientDialTimeout matches the go-etcd clients' default dial timeout, which
+// SetTransport would otherwise drop.
+const clientDialTimeout = time.Second
+
+// newTransport returns the HTTP transport for the go-etcd clients. The clients
+// only accept an *http.Transport, so the request deadline is set on the
+// connection: keep-alives are off, each connection carries one request, and
+// its deadline bounds the whole exchange.
+func newTransport() *http.Transport {
+	dialer := &net.Dialer{Timeout: clientDialTimeout}
+	return &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			if err := conn.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
+				_ = conn.Close()
+				return nil, err
+			}
+			return conn, nil
+		},
+	}
 }
 
 // isLegacyVersion reports whether a /version reply comes from an etcd 0.4 server.
