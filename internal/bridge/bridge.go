@@ -528,13 +528,13 @@ func (b *Bridge) newService(port ServicePort, isgroup bool) (*Service, error) {
 		}
 	}
 
-	tags := recParseEscapedComma(serviceTags)
+	tags := parseEscapedComma(serviceTags)
 	if b.config.TrimServiceTags {
 		for i, tag := range tags {
 			tags[i] = strings.TrimSpace(tag)
 		}
 	}
-	service.Tags = append(tags, recParseEscapedComma(forceTags)...)
+	service.Tags = append(tags, parseEscapedComma(forceTags)...)
 	if port.PortType == "udp" {
 		service.Tags = append(service.Tags, "udp")
 		service.ID = service.ID + ":udp"

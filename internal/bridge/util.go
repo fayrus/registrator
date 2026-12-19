@@ -24,30 +24,30 @@ func shortID(id string) string {
 	return id
 }
 
-// Golang regexp module does not support /(?!\\),/ syntax for spliting by not escaped comma
-// Then this function is reproducing it
-func recParseEscapedComma(str string) []string {
-	if len(str) == 0 {
-		return []string{}
-	} else if str[0] == ',' {
-		return recParseEscapedComma(str[1:])
-	}
-
-	offset := 0
-	for len(str[offset:]) > 0 {
-		index := strings.Index(str[offset:], ",")
-
-		if index == -1 {
-			break
-		} else if str[offset+index-1:offset+index] != "\\" {
-			return append(recParseEscapedComma(str[offset+index+1:]), str[:offset+index])
+// parseEscapedComma splits str on commas that are not escaped with a
+// backslash, in input order. "\\," becomes a literal comma; empty entries are
+// dropped. Go's regexp package has no lookbehind, so the split is done by hand.
+func parseEscapedComma(str string) []string {
+	parts := []string{}
+	var current strings.Builder
+	for i := 0; i < len(str); i++ {
+		switch {
+		case str[i] == '\\' && i+1 < len(str) && str[i+1] == ',':
+			current.WriteByte(',')
+			i++
+		case str[i] == ',':
+			if current.Len() > 0 {
+				parts = append(parts, current.String())
+			}
+			current.Reset()
+		default:
+			current.WriteByte(str[i])
 		}
-
-		str = str[:offset+index-1] + str[offset+index:]
-		offset += index
 	}
-
-	return []string{str}
+	if current.Len() > 0 {
+		parts = append(parts, current.String())
+	}
+	return parts
 }
 
 var knownProtocols = map[string]bool{"tcp": true, "udp": true}

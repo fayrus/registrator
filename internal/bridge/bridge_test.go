@@ -163,8 +163,8 @@ func TestNewService_TrimServiceTags(t *testing.T) {
 		trim bool
 		want []string
 	}{
-		{"disabled", false, []string{" key=value, more ", "  api ", " web ", " global ", "udp"}},
-		{"enabled", true, []string{"key=value, more", "api", "web", " global ", "udp"}},
+		{"disabled", false, []string{" web ", "  api ", " key=value, more ", " global ", "udp"}},
+		{"enabled", true, []string{"web", "api", "key=value, more", " global ", "udp"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newTestBridge(Config{ForceTags: " global ", TrimServiceTags: tt.trim})
