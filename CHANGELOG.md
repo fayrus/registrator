@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.1](https://github.com/fayrus/registrator/releases/tag/v9.3.1) - 2026-12-19
+
+### Fixed
+- Tags from `SERVICE_TAGS` and `-tags` are registered in the order they are written; they were registered in reverse order. After the upgrade, the startup sync re-registers running containers with their tags in the written order ([#142](https://github.com/fayrus/registrator/issues/142))
+
 ## [v9.3.0](https://github.com/fayrus/registrator/releases/tag/v9.3.0) - 2026-12-11
 
 ### Added
