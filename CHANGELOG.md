@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.2](https://github.com/fayrus/registrator/releases/tag/v9.3.2) - 2026-12-19
+
+### Fixed
+- Calls to Consul (`consul://`, `consulkv://`) and `etcd-legacy://` give up after 10 seconds when the backend accepts the connection but does not answer. Before, one such call could block indefinitely and, since it holds the bridge lock, stall every other container event, refresh, and retry. Failed calls are retried as before. ZooKeeper has no per-request timeout; a call to a silent server fails after about 67 seconds (documented in the ZooKeeper backend page) ([#144](https://github.com/fayrus/registrator/issues/144))
+
+### Notes
+- `etcd-legacy://` now opens a new connection for each request (keep-alive is off so the 10-second limit can cover the whole request), and its HTTP transport no longer disables TLS certificate verification. Registrator only connects to `http://` endpoints, so this matters only if cluster sync returns `https://` member URLs with certificates the system does not trust
+
 ## [v9.3.1](https://github.com/fayrus/registrator/releases/tag/v9.3.1) - 2026-12-19
 
 ### Fixed

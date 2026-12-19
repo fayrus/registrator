@@ -1,12 +1,14 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fayrus/registrator/internal/bridge"
 	"github.com/google/shlex"
@@ -15,6 +17,14 @@ import (
 )
 
 const DefaultInterval = "10s"
+
+// shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
+var requestTimeout = 10 * time.Second
+
+func queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	return (&consulapi.QueryOptions{}).WithContext(ctx), cancel
+}
 
 func init() {
 	f := new(Factory)
@@ -68,8 +78,9 @@ type ConsulAdapter struct {
 
 // Ping will try to connect to consul by attempting to retrieve the current leader.
 func (r *ConsulAdapter) Ping() error {
-	status := r.client.Status()
-	leader, err := status.Leader()
+	q, cancel := queryOptions()
+	defer cancel()
+	leader, err := r.client.Status().LeaderWithQueryOptions(q)
 	if err != nil {
 		return err
 	}
@@ -90,7 +101,9 @@ func (r *ConsulAdapter) Register(service *bridge.Service) error {
 	if service.Attrs["enable_tag_override"] == "true" {
 		registration.EnableTagOverride = true
 	}
-	return r.client.Agent().ServiceRegister(registration)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	defer cancel()
+	return r.client.Agent().ServiceRegisterOpts(registration, consulapi.ServiceRegisterOpts{}.WithContext(ctx))
 }
 
 func (r *ConsulAdapter) buildCheck(service *bridge.Service) *consulapi.AgentServiceCheck {
@@ -175,7 +188,9 @@ func applyCheckCommonSettings(service *bridge.Service, check *consulapi.AgentSer
 }
 
 func (r *ConsulAdapter) Deregister(service *bridge.Service) error {
-	return r.client.Agent().ServiceDeregister(service.ID)
+	q, cancel := queryOptions()
+	defer cancel()
+	return r.client.Agent().ServiceDeregisterOpts(service.ID, q)
 }
 
 func (r *ConsulAdapter) Refresh(service *bridge.Service) error {
@@ -183,7 +198,9 @@ func (r *ConsulAdapter) Refresh(service *bridge.Service) error {
 }
 
 func (r *ConsulAdapter) Services() ([]*bridge.Service, error) {
-	services, err := r.client.Agent().Services()
+	q, cancel := queryOptions()
+	defer cancel()
+	services, err := r.client.Agent().ServicesWithFilterOpts("", q)
 	if err != nil {
 		return []*bridge.Service{}, err
 	}

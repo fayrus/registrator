@@ -1,6 +1,7 @@
 package etcdlegacy
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -39,10 +40,39 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 
 	if isLegacyVersion(body) {
 		log.Println("etcd-legacy: using v0 client")
-		return &EtcdAdapter{client: etcd.NewClient(urls), path: uri.Path}, nil
+		client := etcd.NewClient(urls)
+		client.SetTransport(newTransport())
+		return &EtcdAdapter{client: client, path: uri.Path}, nil
 	}
 
-	return &EtcdAdapter{client2: etcd2.NewClient(urls), path: uri.Path}, nil
+	client := etcd2.NewClient(urls)
+	client.SetTransport(newTransport())
+	return &EtcdAdapter{client2: client, path: uri.Path}, nil
+}
+
+// shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
+var requestTimeout = 10 * time.Second
+
+// go-etcd's default dial timeout, which SetTransport drops.
+const clientDialTimeout = time.Second
+
+// One request per connection, so the connection deadline bounds the whole request.
+func newTransport() *http.Transport {
+	dialer := &net.Dialer{Timeout: clientDialTimeout}
+	return &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			if err := conn.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
+				_ = conn.Close()
+				return nil, err
+			}
+			return conn, nil
+		},
+	}
 }
 
 // isLegacyVersion reports whether a /version reply comes from an etcd 0.4 server.

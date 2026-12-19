@@ -1,12 +1,14 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fayrus/registrator/internal/bridge"
 	"github.com/fayrus/registrator/internal/kvutil"
@@ -27,7 +29,20 @@ type kvStore interface {
 
 // statusAPI is the part of the Consul status endpoint Ping uses.
 type statusAPI interface {
-	Leader() (string, error)
+	LeaderWithQueryOptions(q *consulapi.QueryOptions) (string, error)
+}
+
+// shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
+var requestTimeout = 10 * time.Second
+
+func queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	return (&consulapi.QueryOptions{}).WithContext(ctx), cancel
+}
+
+func writeOptions() (*consulapi.WriteOptions, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	return (&consulapi.WriteOptions{}).WithContext(ctx), cancel
 }
 
 type Factory struct{}
@@ -60,7 +75,9 @@ type ConsulKVAdapter struct {
 // Ping checks connectivity by retrieving the current Consul leader, so the
 // startup retry (-retry-attempts) waits until Consul is reachable.
 func (r *ConsulKVAdapter) Ping() error {
-	leader, err := r.status.Leader()
+	q, cancel := queryOptions()
+	defer cancel()
+	leader, err := r.status.LeaderWithQueryOptions(q)
 	if err != nil {
 		return err
 	}
@@ -72,7 +89,9 @@ func (r *ConsulKVAdapter) Register(service *bridge.Service) error {
 	path := r.servicePrefix() + service.Name + "/" + service.ID
 	port := strconv.Itoa(service.Port)
 	addr := net.JoinHostPort(service.IP, port)
-	_, err := r.kv.Put(&consulapi.KVPair{Key: path, Value: []byte(addr)}, nil)
+	w, cancel := writeOptions()
+	defer cancel()
+	_, err := r.kv.Put(&consulapi.KVPair{Key: path, Value: []byte(addr)}, w)
 	if err != nil {
 		log.Println("consulkv: failed to register service:", err)
 	}
@@ -81,7 +100,9 @@ func (r *ConsulKVAdapter) Register(service *bridge.Service) error {
 
 func (r *ConsulKVAdapter) Deregister(service *bridge.Service) error {
 	path := r.servicePrefix() + service.Name + "/" + service.ID
-	_, err := r.kv.Delete(path, nil)
+	w, cancel := writeOptions()
+	defer cancel()
+	_, err := r.kv.Delete(path, w)
 	if err != nil {
 		log.Println("consulkv: failed to deregister service:", err)
 	}
@@ -94,7 +115,9 @@ func (r *ConsulKVAdapter) Refresh(service *bridge.Service) error {
 
 func (r *ConsulKVAdapter) Services() ([]*bridge.Service, error) {
 	prefix := r.servicePrefix()
-	pairs, _, err := r.kv.List(prefix, nil)
+	q, cancel := queryOptions()
+	defer cancel()
+	pairs, _, err := r.kv.List(prefix, q)
 	if err != nil {
 		return []*bridge.Service{}, err
 	}
