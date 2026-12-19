@@ -27,7 +27,13 @@ With `-deregister=always`, services are deregistered whenever a container exits;
 If the registry backend is unavailable when a service should be registered or deregistered, Registrator retries the failed call. Each failed call waits 30 seconds before its first retry, and the wait doubles after each failure up to 5 minutes; Docker events, `-ttl-refresh` and `-resync` ticks, and a 30-second timer only retry calls whose wait has elapsed, so bursts of events do not add backend calls.
 
 - **Registrations** are retried until they succeed, as long as the container runs. When the container stops, its pending registrations are dropped.
-- **Deregistrations** are retried until they succeed or 10 attempts have failed (about 30 minutes). A service that is registered again in the meantime (for example, the container restarted) is not deregistered by a later retry. After the last attempt the entry stays in the registry; `-cleanup` removes it on the next sync (at startup and on each `-resync` tick).
+- **Deregistrations** are retried until they succeed or 10 attempts have failed (about 30 minutes). A service that is registered again in the meantime (for example, the container restarted) is not deregistered by a later retry. After the last attempt the entry stays in the registry; `-cleanup` removes it on the next sync (at startup, on each `-resync` tick, and after a reconnect to Docker).
+
+## Docker connection and shutdown
+
+If the Docker event stream closes (for example, the Docker daemon restarts), Registrator keeps running and reconnects, waiting 1 second before the second attempt and doubling the wait up to 30 seconds. Once connected it resynchronizes, retrying with the same backoff until the container listing succeeds, before it processes new events: containers started while it was disconnected are registered, and tracked containers that stopped meanwhile are deregistered according to `-deregister`. If the startup listing of containers fails, Registrator exits.
+
+On `SIGTERM` or `SIGINT` (`docker stop`, Ctrl-C), Registrator stops reading events and the refresh, resync, and retry timers, waits for running registrations and deregistrations to finish, closes the backend client, and exits with status 0. Services stay registered; use `-ttl` or `-cleanup` to remove entries of containers that stop while Registrator is down. A second signal exits immediately.
 
 ## Cleanup support
 

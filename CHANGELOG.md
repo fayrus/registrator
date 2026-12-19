@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.4](https://github.com/fayrus/registrator/releases/tag/v9.3.4) - 2026-12-19
+
+### Fixed
+- Registrator reconnects to Docker when the event stream closes (for example, when the Docker daemon restarts) instead of exiting. It retries with a backoff from 1 to 30 seconds and, once connected, resynchronizes (retrying until the container listing succeeds): containers started while it was disconnected are registered, and tracked containers that stopped meanwhile are deregistered according to `-deregister` ([#150](https://github.com/fayrus/registrator/issues/150))
+- `SIGTERM` and `SIGINT` (`docker stop`, Ctrl-C) now shut Registrator down gracefully: it stops reading events, lets running registrations and deregistrations finish, closes the backend client, and exits with status 0. Services stay registered, as before. A second signal exits immediately ([#150](https://github.com/fayrus/registrator/issues/150))
+
 ### Added
 - Release images are signed with cosign and carry a signed SLSA build provenance attestation, both keyless and bound to the publish workflow; the security policy and the Docker Hub page show how to verify them ([#148](https://github.com/fayrus/registrator/issues/148))
 
@@ -467,6 +473,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
 [unreleased]: https://github.com/fayrus/registrator/compare/v9.3.3...HEAD
+[v9.3.4]: https://github.com/fayrus/registrator/compare/v9.3.3...v9.3.4
 [v9.3.3]: https://github.com/fayrus/registrator/compare/v9.3.2...v9.3.3
 [v9.3.2]: https://github.com/fayrus/registrator/compare/v9.3.1...v9.3.2
 [v9.3.1]: https://github.com/fayrus/registrator/compare/v9.3.0...v9.3.1

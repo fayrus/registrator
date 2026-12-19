@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"runtime"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/fayrus/registrator/internal/bridge"
@@ -117,18 +121,21 @@ func newEventsChannel() chan *dockerapi.APIEvents {
 	return make(chan *dockerapi.APIEvents, dockerEventBuffer)
 }
 
-func startRefreshTicker(b *bridge.Bridge, interval int, quit chan struct{}) {
+// startTicker runs fn every interval until quit is closed; wg tracks the running tick.
+func startTicker(interval time.Duration, fn func(), quit <-chan struct{}, wg *sync.WaitGroup) {
 	if interval <= 0 {
 		return
 	}
-	ticker := time.NewTicker(time.Duration(interval) * time.Second)
+	ticker := time.NewTicker(interval)
+	wg.Add(1)
 	go func() {
+		defer wg.Done()
+		defer ticker.Stop()
 		for {
 			select {
 			case <-ticker.C:
-				b.Refresh()
+				fn()
 			case <-quit:
-				ticker.Stop()
 				return
 			}
 		}
@@ -138,40 +145,128 @@ func startRefreshTicker(b *bridge.Bridge, interval int, quit chan struct{}) {
 // shortcut: fixed interval without a flag; add one if operators need to tune it.
 const pendingRetryInterval = 30 * time.Second
 
-// startPendingRetryTicker retries failed registrations and deregistrations
-// even when -ttl-refresh and -resync are disabled (the defaults). Each entry
-// keeps its own backoff, so a tick only retries entries that are due.
-func startPendingRetryTicker(b *bridge.Bridge, quit chan struct{}) {
-	ticker := time.NewTicker(pendingRetryInterval)
-	go func() {
-		for {
-			select {
-			case <-ticker.C:
-				b.RetryPending()
-			case <-quit:
-				ticker.Stop()
-				return
+// maxReconnectDelay caps the backoff between attempts to reach Docker again.
+const maxReconnectDelay = 30 * time.Second
+
+const dockerPingTimeout = 10 * time.Second
+
+func reconnectDelay(attempt int) time.Duration {
+	return min(time.Second<<min(attempt, 5), maxReconnectDelay) // capped shift cannot overflow
+}
+
+type eventSource interface {
+	AddEventListener(listener chan<- *dockerapi.APIEvents) error
+	RemoveEventListener(listener chan *dockerapi.APIEvents) error
+	PingWithContext(ctx context.Context) error
+}
+
+type eventHandler interface {
+	Add(containerID string)
+	RemoveOnExit(containerID string)
+	Reconcile() error
+}
+
+// eventWatcher dispatches Docker events and reconnects when go-dockerclient closes the stream.
+type eventWatcher struct {
+	docker   eventSource
+	bridge   eventHandler
+	delay    func(attempt int) time.Duration
+	handlers sync.WaitGroup
+}
+
+// run returns when ctx is done; call wait afterwards for handlers still running.
+func (w *eventWatcher) run(ctx context.Context, events chan *dockerapi.APIEvents) {
+	for {
+		select {
+		case <-ctx.Done():
+			w.stopListening(events)
+			return
+		case msg, ok := <-events:
+			if !ok {
+				log.Println("Docker event stream closed, reconnecting ...")
+				if events = w.reconnect(ctx); events == nil {
+					return
+				}
+				continue
 			}
+			w.dispatch(msg)
 		}
+	}
+}
+
+func (w *eventWatcher) dispatch(msg *dockerapi.APIEvents) {
+	var handle func(string)
+	switch msg.Status {
+	case "start":
+		handle = w.bridge.Add
+	case "die":
+		handle = w.bridge.RemoveOnExit
+	default:
+		return
+	}
+	w.handlers.Add(1)
+	go func() {
+		defer w.handlers.Done()
+		handle(msg.ID)
 	}()
 }
 
-func startResyncTicker(b *bridge.Bridge, interval int, quit chan struct{}) {
-	if interval <= 0 {
-		return
+// reconnect returns a new listener once Docker answers and the resync succeeds, or nil when ctx is done first.
+func (w *eventWatcher) reconnect(ctx context.Context) chan *dockerapi.APIEvents {
+	var events chan *dockerapi.APIEvents
+	listen := func() (err error) {
+		events, err = w.listen(ctx)
+		return err
 	}
-	ticker := time.NewTicker(time.Duration(interval) * time.Second)
-	go func() {
-		for {
-			select {
-			case <-ticker.C:
-				b.Sync(true)
-			case <-quit:
-				ticker.Stop()
-				return
-			}
+	if !w.retry(ctx, "Docker is unreachable", listen) {
+		return nil
+	}
+	log.Println("Reconnected to Docker events, resynchronizing services")
+	// Events missed while disconnected are not replayed, so the resync is retried until it succeeds.
+	if !w.retry(ctx, "Resync after reconnect failed", w.bridge.Reconcile) {
+		w.stopListening(events)
+		return nil
+	}
+	return events
+}
+
+// retry calls fn with backoff until it succeeds (true) or ctx is done (false).
+func (w *eventWatcher) retry(ctx context.Context, failure string, fn func() error) bool {
+	for attempt := 0; ; attempt++ {
+		err := fn()
+		if err == nil {
+			return true
 		}
-	}()
+		log.Printf("%s (attempt %d): %v", failure, attempt+1, err)
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(w.delay(attempt)):
+		}
+	}
+}
+
+func (w *eventWatcher) stopListening(events chan *dockerapi.APIEvents) {
+	if err := w.docker.RemoveEventListener(events); err != nil {
+		log.Println("Removing Docker event listener:", err)
+	}
+}
+
+func (w *eventWatcher) listen(ctx context.Context) (chan *dockerapi.APIEvents, error) {
+	pingCtx, cancel := context.WithTimeout(ctx, dockerPingTimeout)
+	defer cancel()
+	if err := w.docker.PingWithContext(pingCtx); err != nil {
+		return nil, err
+	}
+	events := newEventsChannel()
+	if err := w.docker.AddEventListener(events); err != nil {
+		return nil, err
+	}
+	return events, nil
+}
+
+func (w *eventWatcher) wait() {
+	w.handlers.Wait()
 }
 
 func main() {
@@ -215,28 +310,37 @@ func main() {
 	}, *retryAttempts, time.Duration(*retryInterval)*time.Millisecond)
 	assert(err)
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	// Start event listener before listing containers to avoid missing anything
 	events := newEventsChannel()
 	assert(docker.AddEventListener(events))
 	log.Println("Listening for Docker events ...")
 
-	b.Sync(false)
+	assert(b.Sync(false))
 
+	var tickers sync.WaitGroup
 	quit := make(chan struct{})
-	startRefreshTicker(b, *refreshInterval, quit)
-	startResyncTicker(b, *resyncInterval, quit)
-	startPendingRetryTicker(b, quit)
-
-	// Process Docker events
-	for msg := range events {
-		switch msg.Status {
-		case "start":
-			go b.Add(msg.ID)
-		case "die":
-			go b.RemoveOnExit(msg.ID)
+	startTicker(time.Duration(*refreshInterval)*time.Second, b.Refresh, quit, &tickers)
+	startTicker(time.Duration(*resyncInterval)*time.Second, func() {
+		if err := b.Sync(true); err != nil {
+			log.Println("Resync skipped:", err)
 		}
-	}
+	}, quit, &tickers)
+	// Retries failed registrations even when -ttl-refresh and -resync are disabled; entries keep their own backoff.
+	startTicker(pendingRetryInterval, b.RetryPending, quit, &tickers)
 
+	watcher := &eventWatcher{docker: docker, bridge: b, delay: reconnectDelay}
+	watcher.run(ctx, events)
+	stop() // a second signal now terminates immediately
+
+	log.Println("Shutting down, waiting for running registry calls ...")
 	close(quit)
-	log.Fatal("Docker event loop closed") // todo: reconnect?
+	tickers.Wait()
+	watcher.wait()
+	if err := b.Close(); err != nil {
+		log.Println("Closing backend client:", err)
+	}
+	log.Println("Stopped; services stay registered")
 }
