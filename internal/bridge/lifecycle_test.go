@@ -26,6 +26,7 @@ type fakeDocker struct {
 	inspectFail map[string]bool
 	listFail    bool
 	onInspect   func(id string) // called before an inspect response, without the fake's lock
+	onList      func()          // called before a list response, without the fake's lock
 }
 
 func newFakeDocker(t *testing.T) (*fakeDocker, *dockerapi.Client) {
@@ -45,6 +46,11 @@ func (f *fakeDocker) serve(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	switch {
 	case strings.HasSuffix(path, "/containers/json"):
+		if hook := f.onList; hook != nil {
+			f.mu.Unlock()
+			hook()
+			f.mu.Lock()
+		}
 		if f.listFail {
 			http.Error(w, "list failed", http.StatusInternalServerError)
 			return
@@ -360,38 +366,6 @@ func TestRestart_EventOrder(t *testing.T) {
 	})
 }
 
-// The die handler must decide and remove atomically: an Add for the same
-// container that arrives while the die handler inspects the container has to
-// wait, instead of slipping in between the decision and the removal.
-func TestRemoveOnExit_InspectsUnderBridgeLock(t *testing.T) {
-	b, docker, _ := newLifecycleBridge(t, Config{DeregisterCheck: "on-success"})
-	c := webContainer("c1", "web", "80/tcp")
-	docker.put(c)
-	b.Add("c1")
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
-
-	lockedDuringInspect := make(chan bool, 1)
-	docker.set(func(f *fakeDocker) {
-		f.onInspect = func(id string) {
-			if id != "c1" {
-				return
-			}
-			acquired := b.TryLock()
-			if acquired {
-				b.Unlock()
-			}
-			select {
-			case lockedDuringInspect <- !acquired:
-			default:
-			}
-		}
-	})
-
-	b.RemoveOnExit("c1")
-
-	assert.True(t, <-lockedDuringInspect, "the bridge lock is held while the exited container is inspected")
-}
-
 func TestRemove_DeregisterFailureDoesNotStopOtherServices(t *testing.T) {
 	b, docker, adapter := newLifecycleBridge(t, Config{})
 	docker.put(webContainer("c1", "web", "80/tcp", "443/tcp"))
@@ -535,8 +509,8 @@ func TestSync_CleanupRemovesStaleServices(t *testing.T) {
 		_, deregistered, _ := adapter.snapshot()
 		return len(deregistered) == 1 && deregistered[0] == Hostname+":api:8080"
 	}, 2*time.Second, 10*time.Millisecond)
-	b.Lock()
-	defer b.Unlock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	assert.Contains(t, b.services, "c1")
 	assert.NotContains(t, b.services, "c2")
 }
@@ -548,9 +522,7 @@ func TestCleanup_SkipsWhenNonExitedListingFails(t *testing.T) {
 	adapter.external = []*Service{{ID: Hostname + ":gone:80", Name: "gone"}}
 	docker.set(func(f *fakeDocker) { f.listFail = true })
 
-	b.Lock()
 	b.cleanupStaleAndDangling()
-	b.Unlock()
 
 	_, deregistered, _ := adapter.snapshot()
 	assert.Empty(t, deregistered, "neither stale nor dangling services are removed without the container list")
@@ -624,15 +596,15 @@ func (c *fakeClock) advance(d time.Duration) {
 
 func useFakeClock(b *Bridge) *fakeClock {
 	c := &fakeClock{t: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
-	b.Lock()
+	b.mu.Lock()
 	b.now = c.Now
-	b.Unlock()
+	b.mu.Unlock()
 	return c
 }
 
 func pendingKeys[V any](b *Bridge, m func() map[string]V) []string {
-	b.Lock()
-	defer b.Unlock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	ids := make([]string, 0)
 	for id := range m() {
 		ids = append(ids, id)
@@ -666,13 +638,10 @@ func stopWithFailedDeregistration(t *testing.T, config Config) (*Bridge, *fakeDo
 
 func TestPendingDeregistration_RetriedUntilItSucceeds(t *testing.T) {
 	retries := map[string]func(b *Bridge, docker *fakeDocker){
-		"on refresh":        func(b *Bridge, _ *fakeDocker) { b.Refresh() },
-		"on sync":           func(b *Bridge, _ *fakeDocker) { b.Sync(true) },
-		"on the retry tick": func(b *Bridge, _ *fakeDocker) { b.RetryPending() },
-		"on the next event": func(b *Bridge, docker *fakeDocker) {
-			docker.put(webContainer("c2", "api", "8080/tcp"))
-			b.Add("c2")
-		},
+		"on refresh":                    func(b *Bridge, _ *fakeDocker) { b.Refresh() },
+		"on sync":                       func(b *Bridge, _ *fakeDocker) { b.Sync(true) },
+		"on the retry tick":             func(b *Bridge, _ *fakeDocker) { b.RetryPending() },
+		"on the container's next event": func(b *Bridge, _ *fakeDocker) { b.RemoveOnExit("c1") },
 	}
 	for name, retry := range retries {
 		t.Run(name, func(t *testing.T) {
@@ -876,9 +845,9 @@ func TestPendingRegistration_ResyncHonorsBackoff(t *testing.T) {
 		b.Sync(true)
 	}
 	assert.Equal(t, 1, adapter.registerCallCount(), "resync before the backoff elapses does not call the backend")
-	b.Lock()
+	b.mu.Lock()
 	assert.Equal(t, 1, b.pendingRegistrations[Hostname+":web:80"].attempts, "the backoff is not restarted")
-	b.Unlock()
+	b.mu.Unlock()
 
 	adapter.setFailRegister(Hostname+":web:80", false)
 	clock.advance(initialRetryDelay)

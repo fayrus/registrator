@@ -29,4 +29,4 @@ The znode path remains based on service name and address for compatibility. Clea
 
 ## Request timeout
 
-The ZooKeeper client has no per-request timeout. When the server accepts connections but does not answer, a call fails after about 67 seconds (ten times two thirds of the 10-second session timeout); while it waits, Registrator handles no other container events.
+The ZooKeeper client has no per-request timeout. When the server accepts connections but does not answer, a call fails after about 67 seconds (ten times two thirds of the 10-second session timeout); while it waits, other events for the same container wait too.

@@ -19,10 +19,18 @@ import (
 const DefaultInterval = "10s"
 
 // shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
-var requestTimeout = 10 * time.Second
+const requestTimeout = 10 * time.Second
 
-func queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
-	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+func (r *ConsulAdapter) context() (context.Context, context.CancelFunc) {
+	timeout := r.timeout
+	if timeout == 0 {
+		timeout = requestTimeout
+	}
+	return context.WithTimeout(context.Background(), timeout)
+}
+
+func (r *ConsulAdapter) queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
+	ctx, cancel := r.context()
 	return (&consulapi.QueryOptions{}).WithContext(ctx), cancel
 }
 
@@ -73,12 +81,13 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 }
 
 type ConsulAdapter struct {
-	client *consulapi.Client
+	client  *consulapi.Client
+	timeout time.Duration // zero means requestTimeout; tests lower it
 }
 
 // Ping will try to connect to consul by attempting to retrieve the current leader.
 func (r *ConsulAdapter) Ping() error {
-	q, cancel := queryOptions()
+	q, cancel := r.queryOptions()
 	defer cancel()
 	leader, err := r.client.Status().LeaderWithQueryOptions(q)
 	if err != nil {
@@ -101,7 +110,7 @@ func (r *ConsulAdapter) Register(service *bridge.Service) error {
 	if service.Attrs["enable_tag_override"] == "true" {
 		registration.EnableTagOverride = true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+	ctx, cancel := r.context()
 	defer cancel()
 	return r.client.Agent().ServiceRegisterOpts(registration, consulapi.ServiceRegisterOpts{}.WithContext(ctx))
 }
@@ -188,7 +197,7 @@ func applyCheckCommonSettings(service *bridge.Service, check *consulapi.AgentSer
 }
 
 func (r *ConsulAdapter) Deregister(service *bridge.Service) error {
-	q, cancel := queryOptions()
+	q, cancel := r.queryOptions()
 	defer cancel()
 	return r.client.Agent().ServiceDeregisterOpts(service.ID, q)
 }
@@ -198,7 +207,7 @@ func (r *ConsulAdapter) Refresh(service *bridge.Service) error {
 }
 
 func (r *ConsulAdapter) Services() ([]*bridge.Service, error) {
-	q, cancel := queryOptions()
+	q, cancel := r.queryOptions()
 	defer cancel()
 	services, err := r.client.Agent().ServicesWithFilterOpts("", q)
 	if err != nil {

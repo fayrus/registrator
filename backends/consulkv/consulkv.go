@@ -33,15 +33,23 @@ type statusAPI interface {
 }
 
 // shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
-var requestTimeout = 10 * time.Second
+const requestTimeout = 10 * time.Second
 
-func queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
-	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+func (r *ConsulKVAdapter) context() (context.Context, context.CancelFunc) {
+	timeout := r.timeout
+	if timeout == 0 {
+		timeout = requestTimeout
+	}
+	return context.WithTimeout(context.Background(), timeout)
+}
+
+func (r *ConsulKVAdapter) queryOptions() (*consulapi.QueryOptions, context.CancelFunc) {
+	ctx, cancel := r.context()
 	return (&consulapi.QueryOptions{}).WithContext(ctx), cancel
 }
 
-func writeOptions() (*consulapi.WriteOptions, context.CancelFunc) {
-	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
+func (r *ConsulKVAdapter) writeOptions() (*consulapi.WriteOptions, context.CancelFunc) {
+	ctx, cancel := r.context()
 	return (&consulapi.WriteOptions{}).WithContext(ctx), cancel
 }
 
@@ -67,15 +75,16 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 }
 
 type ConsulKVAdapter struct {
-	kv     kvStore
-	status statusAPI
-	path   string
+	kv      kvStore
+	status  statusAPI
+	path    string
+	timeout time.Duration // zero means requestTimeout; tests lower it
 }
 
 // Ping checks connectivity by retrieving the current Consul leader, so the
 // startup retry (-retry-attempts) waits until Consul is reachable.
 func (r *ConsulKVAdapter) Ping() error {
-	q, cancel := queryOptions()
+	q, cancel := r.queryOptions()
 	defer cancel()
 	leader, err := r.status.LeaderWithQueryOptions(q)
 	if err != nil {
@@ -89,7 +98,7 @@ func (r *ConsulKVAdapter) Register(service *bridge.Service) error {
 	path := r.servicePrefix() + service.Name + "/" + service.ID
 	port := strconv.Itoa(service.Port)
 	addr := net.JoinHostPort(service.IP, port)
-	w, cancel := writeOptions()
+	w, cancel := r.writeOptions()
 	defer cancel()
 	_, err := r.kv.Put(&consulapi.KVPair{Key: path, Value: []byte(addr)}, w)
 	if err != nil {
@@ -100,7 +109,7 @@ func (r *ConsulKVAdapter) Register(service *bridge.Service) error {
 
 func (r *ConsulKVAdapter) Deregister(service *bridge.Service) error {
 	path := r.servicePrefix() + service.Name + "/" + service.ID
-	w, cancel := writeOptions()
+	w, cancel := r.writeOptions()
 	defer cancel()
 	_, err := r.kv.Delete(path, w)
 	if err != nil {
@@ -115,7 +124,7 @@ func (r *ConsulKVAdapter) Refresh(service *bridge.Service) error {
 
 func (r *ConsulKVAdapter) Services() ([]*bridge.Service, error) {
 	prefix := r.servicePrefix()
-	q, cancel := queryOptions()
+	q, cancel := r.queryOptions()
 	defer cancel()
 	pairs, _, err := r.kv.List(prefix, q)
 	if err != nil {

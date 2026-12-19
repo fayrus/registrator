@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.3](https://github.com/fayrus/registrator/releases/tag/v9.3.3) - 2026-12-19
+
+### Fixed
+- A slow or unresponsive backend no longer holds up other containers: registration, deregistration, refresh, and retries for different containers now run independently, and only work on the same container waits, so a restart is still handled in order. A Docker event now retries only its own container's failed registrations and deregistrations; the others are retried by the 30-second retry cycle, refresh, and resync ([#146](https://github.com/fayrus/registrator/issues/146))
+- Calls to the Docker API (container inspect and list) give up after 10 seconds instead of waiting indefinitely ([#146](https://github.com/fayrus/registrator/issues/146))
+
 ## [v9.3.2](https://github.com/fayrus/registrator/releases/tag/v9.3.2) - 2026-12-19
 
 ### Fixed
@@ -457,7 +463,41 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.2.25...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.3.3...HEAD
+[v9.3.3]: https://github.com/fayrus/registrator/compare/v9.3.2...v9.3.3
+[v9.3.2]: https://github.com/fayrus/registrator/compare/v9.3.1...v9.3.2
+[v9.3.1]: https://github.com/fayrus/registrator/compare/v9.3.0...v9.3.1
+[v9.3.0]: https://github.com/fayrus/registrator/compare/v9.2.30...v9.3.0
+[v9.2.30]: https://github.com/fayrus/registrator/compare/v9.2.29...v9.2.30
+[v9.2.29]: https://github.com/fayrus/registrator/compare/v9.2.28...v9.2.29
+[v9.2.28]: https://github.com/fayrus/registrator/compare/v9.2.27...v9.2.28
+[v9.2.27]: https://github.com/fayrus/registrator/compare/v9.2.26...v9.2.27
+[v9.2.26]: https://github.com/fayrus/registrator/compare/v9.2.25...v9.2.26
+[v9.2.25]: https://github.com/fayrus/registrator/compare/v9.2.24...v9.2.25
+[v9.2.24]: https://github.com/fayrus/registrator/compare/v9.2.23...v9.2.24
+[v9.2.23]: https://github.com/fayrus/registrator/compare/v9.2.22...v9.2.23
+[v9.2.22]: https://github.com/fayrus/registrator/compare/v9.2.21...v9.2.22
+[v9.2.21]: https://github.com/fayrus/registrator/compare/v9.2.20...v9.2.21
+[v9.2.20]: https://github.com/fayrus/registrator/compare/v9.2.19...v9.2.20
+[v9.2.19]: https://github.com/fayrus/registrator/compare/v9.2.18...v9.2.19
+[v9.2.18]: https://github.com/fayrus/registrator/compare/v9.2.17...v9.2.18
+[v9.2.17]: https://github.com/fayrus/registrator/compare/v9.2.16...v9.2.17
+[v9.2.16]: https://github.com/fayrus/registrator/compare/v9.2.15...v9.2.16
+[v9.2.15]: https://github.com/fayrus/registrator/compare/v9.2.14...v9.2.15
+[v9.2.14]: https://github.com/fayrus/registrator/compare/v9.2.13...v9.2.14
+[v9.2.13]: https://github.com/fayrus/registrator/compare/v9.2.12...v9.2.13
+[v9.2.12]: https://github.com/fayrus/registrator/compare/v9.2.11...v9.2.12
+[v9.2.11]: https://github.com/fayrus/registrator/compare/v9.2.10...v9.2.11
+[v9.2.10]: https://github.com/fayrus/registrator/compare/v9.2.9...v9.2.10
+[v9.2.9]: https://github.com/fayrus/registrator/compare/v9.2.8...v9.2.9
+[v9.2.8]: https://github.com/fayrus/registrator/compare/v9.2.7...v9.2.8
+[v9.2.7]: https://github.com/fayrus/registrator/compare/v9.2.6...v9.2.7
+[v9.2.6]: https://github.com/fayrus/registrator/compare/v9.2.5...v9.2.6
+[v9.2.5]: https://github.com/fayrus/registrator/compare/v9.2.4...v9.2.5
+[v9.2.4]: https://github.com/fayrus/registrator/compare/v9.2.3...v9.2.4
+[v9.2.3]: https://github.com/fayrus/registrator/compare/v9.2.2...v9.2.3
+[v9.2.2]: https://github.com/fayrus/registrator/compare/v9.2.1...v9.2.2
+[v9.2.1]: https://github.com/fayrus/registrator/compare/v9.2.0...v9.2.1
 [v9.2.0]: https://github.com/fayrus/registrator/compare/v9.1.1...v9.2.0
 [v9.1.1]: https://github.com/fayrus/registrator/compare/v9.1.0...v9.1.1
 [v9.1.0]: https://github.com/fayrus/registrator/compare/v9.0.11...v9.1.0

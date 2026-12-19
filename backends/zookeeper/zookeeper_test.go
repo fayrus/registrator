@@ -79,20 +79,15 @@ func (f *fakeZkClient) Close() {
 	f.closed++
 }
 
-// useFakeConnect makes Factory.New use c instead of dialing ZooKeeper.
-func useFakeConnect(t *testing.T, c *fakeZkClient) {
-	t.Helper()
-	orig := zkConnect
-	zkConnect = func([]string, time.Duration) (zkClient, error) { return c, nil }
-	t.Cleanup(func() { zkConnect = orig })
+// fakeFactory returns a Factory whose New uses c instead of dialing ZooKeeper.
+func fakeFactory(c *fakeZkClient) *Factory {
+	return &Factory{connect: func([]string, time.Duration) (zkClient, error) { return c, nil }}
 }
 
 func TestNew_ReturnsConnectError(t *testing.T) {
-	orig := zkConnect
-	zkConnect = func([]string, time.Duration) (zkClient, error) { return nil, errors.New("zk: bad server") }
-	t.Cleanup(func() { zkConnect = orig })
+	f := &Factory{connect: func([]string, time.Duration) (zkClient, error) { return nil, errors.New("zk: bad server") }}
 
-	if _, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
+	if _, err := f.New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
 		t.Fatal("expected error, got nil")
 	}
 }
@@ -120,9 +115,8 @@ func TestZkConnect_ReturnsDialError(t *testing.T) {
 func TestNew_ClosesConnectionWhenExistsFails(t *testing.T) {
 	c := newFakeClient()
 	c.existErr["/services"] = errors.New("zk: connection closed")
-	useFakeConnect(t, c)
 
-	if _, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
+	if _, err := fakeFactory(c).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
 		t.Fatal("expected error, got nil")
 	}
 	if c.closed != 1 {
@@ -133,9 +127,8 @@ func TestNew_ClosesConnectionWhenExistsFails(t *testing.T) {
 func TestNew_ClosesConnectionWhenCreateFails(t *testing.T) {
 	c := newFakeClient()
 	c.createErr["/services"] = errors.New("zk: not authenticated")
-	useFakeConnect(t, c)
 
-	if _, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
+	if _, err := fakeFactory(c).New(&url.URL{Host: "zk:2181", Path: "/services"}); err == nil {
 		t.Fatal("expected error, got nil")
 	}
 	if c.closed != 1 {
@@ -145,9 +138,8 @@ func TestNew_ClosesConnectionWhenCreateFails(t *testing.T) {
 
 func TestNew_KeepsConnectionOpenOnSuccess(t *testing.T) {
 	c := newFakeClient()
-	useFakeConnect(t, c)
 
-	a, err := new(Factory).New(&url.URL{Host: "zk:2181", Path: "/services"})
+	a, err := fakeFactory(c).New(&url.URL{Host: "zk:2181", Path: "/services"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
