@@ -26,6 +26,10 @@ func init() {
 type Factory struct{}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
+	return newAdapter(uri, requestTimeout)
+}
+
+func newAdapter(uri *url.URL, timeout time.Duration) (*EtcdAdapter, error) {
 	urls := make([]string, 0)
 	if uri.Host != "" {
 		urls = append(urls, "http://"+uri.Host)
@@ -41,23 +45,23 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	if isLegacyVersion(body) {
 		log.Println("etcd-legacy: using v0 client")
 		client := etcd.NewClient(urls)
-		client.SetTransport(newTransport())
+		client.SetTransport(newTransport(timeout))
 		return &EtcdAdapter{client: client, path: uri.Path}, nil
 	}
 
 	client := etcd2.NewClient(urls)
-	client.SetTransport(newTransport())
+	client.SetTransport(newTransport(timeout))
 	return &EtcdAdapter{client2: client, path: uri.Path}, nil
 }
 
 // shortcut: fixed 10 s per call, no flag; add one if operators need to tune it.
-var requestTimeout = 10 * time.Second
+const requestTimeout = 10 * time.Second
 
 // go-etcd's default dial timeout, which SetTransport drops.
 const clientDialTimeout = time.Second
 
 // One request per connection, so the connection deadline bounds the whole request.
-func newTransport() *http.Transport {
+func newTransport(timeout time.Duration) *http.Transport {
 	dialer := &net.Dialer{Timeout: clientDialTimeout}
 	return &http.Transport{
 		DisableKeepAlives: true,
@@ -66,7 +70,7 @@ func newTransport() *http.Transport {
 			if err != nil {
 				return nil, err
 			}
-			if err := conn.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
+			if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
 				_ = conn.Close()
 				return nil, err
 			}

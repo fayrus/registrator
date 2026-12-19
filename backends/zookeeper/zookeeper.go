@@ -26,8 +26,7 @@ type zkClient interface {
 	Close()
 }
 
-// zkConnect dials ZooKeeper; tests replace it with a fake client.
-var zkConnect = func(servers []string, timeout time.Duration) (zkClient, error) {
+func zkConnect(servers []string, timeout time.Duration) (zkClient, error) {
 	c, _, err := zk.Connect(servers, timeout)
 	if err != nil {
 		return nil, err
@@ -35,10 +34,16 @@ var zkConnect = func(servers []string, timeout time.Duration) (zkClient, error) 
 	return c, nil
 }
 
-type Factory struct{}
+type Factory struct {
+	connect func(servers []string, timeout time.Duration) (zkClient, error) // nil means zkConnect; tests fake it
+}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
-	c, err := zkConnect([]string{uri.Host}, (time.Second * 10))
+	connect := f.connect
+	if connect == nil {
+		connect = zkConnect
+	}
+	c, err := connect([]string{uri.Host}, (time.Second * 10))
 	if err != nil {
 		return nil, err
 	}

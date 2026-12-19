@@ -27,10 +27,6 @@ func newHungAdapter(t *testing.T, stallBody bool) *ConsulKVAdapter {
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(release) })
 
-	saved := requestTimeout
-	requestTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { requestTimeout = saved })
-
 	u, err := url.Parse("consulkv://" + srv.Listener.Addr().String() + "/services")
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +35,9 @@ func newHungAdapter(t *testing.T, stallBody bool) *ConsulKVAdapter {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	return a.(*ConsulKVAdapter)
+	adapter := a.(*ConsulKVAdapter)
+	adapter.timeout = 50 * time.Millisecond
+	return adapter
 }
 
 func TestCallsTimeOutWhenConsulDoesNotAnswer(t *testing.T) {

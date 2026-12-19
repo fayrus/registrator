@@ -33,19 +33,15 @@ func newHungAdapter(t *testing.T, stallBody bool, version string) *EtcdAdapter {
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(release) })
 
-	saved := requestTimeout
-	requestTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { requestTimeout = saved })
-
 	u, err := url.Parse("etcd-legacy://" + srv.Listener.Addr().String() + "/services")
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := new(Factory).New(u)
+	a, err := newAdapter(u, 50*time.Millisecond)
 	if err != nil {
-		t.Fatalf("New: %v", err)
+		t.Fatalf("newAdapter: %v", err)
 	}
-	return a.(*EtcdAdapter)
+	return a
 }
 
 func TestCallsTimeOutWhenEtcdDoesNotAnswer(t *testing.T) {

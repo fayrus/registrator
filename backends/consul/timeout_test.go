@@ -27,10 +27,6 @@ func newHungAdapter(t *testing.T, stallBody bool) *ConsulAdapter {
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(release) })
 
-	saved := requestTimeout
-	requestTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { requestTimeout = saved })
-
 	u, err := url.Parse("consul://" + srv.Listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +35,9 @@ func newHungAdapter(t *testing.T, stallBody bool) *ConsulAdapter {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	return a.(*ConsulAdapter)
+	adapter := a.(*ConsulAdapter)
+	adapter.timeout = 50 * time.Millisecond
+	return adapter
 }
 
 func TestCallsTimeOutWhenConsulDoesNotAnswer(t *testing.T) {
