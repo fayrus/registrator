@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.3](https://github.com/fayrus/registrator/releases/tag/v9.3.3) - 2026-12-19
+
+### Fixed
+- A slow or unresponsive backend no longer holds up other containers: registration, deregistration, refresh, and retries for different containers now run independently, and only work on the same container waits, so a restart is still handled in order. A Docker event now retries only its own container's failed registrations and deregistrations; the others are retried by the 30-second retry cycle, refresh, and resync ([#146](https://github.com/fayrus/registrator/issues/146))
+- Calls to the Docker API (container inspect and list) give up after 10 seconds instead of waiting indefinitely ([#146](https://github.com/fayrus/registrator/issues/146))
+
 ## [v9.3.2](https://github.com/fayrus/registrator/releases/tag/v9.3.2) - 2026-12-19
 
 ### Fixed
@@ -457,7 +463,8 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.3.2...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.3.3...HEAD
+[v9.3.3]: https://github.com/fayrus/registrator/compare/v9.3.2...v9.3.3
 [v9.3.2]: https://github.com/fayrus/registrator/compare/v9.3.1...v9.3.2
 [v9.3.1]: https://github.com/fayrus/registrator/compare/v9.3.0...v9.3.1
 [v9.3.0]: https://github.com/fayrus/registrator/compare/v9.2.30...v9.3.0
