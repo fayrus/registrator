@@ -127,7 +127,7 @@ func TestCleanupWaitsForARegistrationInProgress(t *testing.T) {
 	added := finishes(func() { b.Add("c1") })
 	<-entered
 
-	cleaned := finishes(b.cleanupStaleAndDangling)
+	cleaned := finishes(func() { _ = b.cleanupStaleAndDangling() })
 	time.Sleep(200 * time.Millisecond)
 	release()
 	<-added
@@ -163,7 +163,7 @@ func TestCleanupDoesNotDeregisterAServiceBeingRemoved(t *testing.T) {
 	removed := finishes(func() { b.RemoveOnExit("c1") })
 	<-entered
 
-	cleaned := finishes(b.cleanupStaleAndDangling)
+	cleaned := finishes(func() { _ = b.cleanupStaleAndDangling() })
 	time.Sleep(200 * time.Millisecond)
 	release()
 	<-removed
@@ -258,7 +258,7 @@ func TestDockerCallsTimeOut(t *testing.T) {
 		{
 			name: "list on Sync",
 			hang: func(f *fakeDocker, held <-chan struct{}) { f.onList = func() { <-held } },
-			call: func(b *Bridge) { b.Sync(true) },
+			call: func(b *Bridge) { _ = b.Sync(true) },
 		},
 		{
 			name:        "inspect of the network container on Add",
