@@ -1,7 +1,6 @@
 package bridge
 
 import (
-	"sort"
 	"testing"
 
 	dockerapi "github.com/fsouza/go-dockerclient"
@@ -53,13 +52,22 @@ func TestEscapedComma(t *testing.T) {
 			Tag:      ",,\\,,",
 			Expected: []string{","},
 		},
+		{
+			Tag:      "a,b,c",
+			Expected: []string{"a", "b", "c"},
+		},
+		{
+			Tag:      "first,key=v1\\,v2,last",
+			Expected: []string{"first", "key=v1,v2", "last"},
+		},
+		{
+			Tag:      "a\\,,b",
+			Expected: []string{"a,", "b"},
+		},
 	}
 
 	for _, c := range cases {
-		results := recParseEscapedComma(c.Tag)
-		sort.Strings(c.Expected)
-		sort.Strings(results)
-		assert.EqualValues(t, c.Expected, results)
+		assert.Equal(t, c.Expected, parseEscapedComma(c.Tag), "tag %q", c.Tag)
 	}
 }
 
