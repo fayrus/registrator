@@ -40,6 +40,21 @@ func TestServiceFromKV(t *testing.T) {
 			wantPort: 9000,
 		},
 		{
+			name:     "service name containing a slash",
+			key:      "/services/team/web/host:web:80",
+			value:    "10.0.0.1:8080",
+			want:     true,
+			wantName: "team/web",
+			wantID:   "host:web:80",
+			wantIP:   "10.0.0.1",
+			wantPort: 8080,
+		},
+		{
+			name:  "empty service ID",
+			key:   "/services/web/",
+			value: "10.0.0.1:8080",
+		},
+		{
 			name:  "wrong prefix",
 			key:   "/other/web/host:web:80",
 			value: "10.0.0.1:8080",
