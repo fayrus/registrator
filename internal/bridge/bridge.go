@@ -981,9 +981,17 @@ func tmplMatchAll(r string, s []string) []string {
 // maxHTTPGetBody bounds what httpGet reads; tag content is small.
 const maxHTTPGetBody = 1 << 20
 
+const httpGetTimeout = 10 * time.Second
+
 func tmplHTTPGet(url string) []byte {
-	c := &http.Client{Timeout: 10 * time.Second}
-	res, err := c.Get(url)
+	ctx, cancel := context.WithTimeout(context.Background(), httpGetTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		log.Printf("httpGet template function encountered an error while executing HTTP request: %v", err)
+		return []byte("")
+	}
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		log.Printf("httpGet template function encountered an error while executing HTTP request: %v", err)
 		return []byte("")
