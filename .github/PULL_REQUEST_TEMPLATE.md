@@ -22,6 +22,7 @@
 - [ ] `CHANGELOG.md` updated
 - [ ] `VERSION` bumped if merging publishes a new release (see `CONTRIBUTING.md`)
 - [ ] Docs updated if behavior or configuration changed
+- [ ] Operator impact reviewed: registered addresses, service IDs, key layout, log lines, flags and defaults are unchanged, or the change is intended, versioned and noted in `CHANGELOG.md`
 
 ## Related issues
 
