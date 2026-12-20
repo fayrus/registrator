@@ -9,13 +9,15 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
+const dialTimeout = 5 * time.Second
+
 // NewClient builds an etcd v3 client from the given host and environment.
 // Additional endpoints are read from ETCD_ENDPOINTS (comma-separated).
 // TLS is configured from ETCD_CERT_FILE, ETCD_KEY_FILE, ETCD_CA_CERT_FILE.
 func NewClient(host string) (*clientv3.Client, error) {
 	cfg := clientv3.Config{
 		Endpoints:   buildEndpoints(host),
-		DialTimeout: 5 * time.Second,
+		DialTimeout: dialTimeout,
 	}
 
 	tlsCfg, err := Build(

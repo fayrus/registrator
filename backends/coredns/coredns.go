@@ -18,6 +18,8 @@ func init() {
 	bridge.Register(new(Factory), "coredns")
 }
 
+const requestTimeout = 5 * time.Second
+
 type Factory struct{}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
@@ -36,7 +38,7 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 		return nil, fmt.Errorf("coredns: %w", err)
 	}
 
-	log.Printf("coredns: using zone=%s prefix=%s", zone, prefix)
+	log.Printf("coredns: using zone=%q prefix=%q", zone, prefix) //nolint:gosec // G706: %q escapes control characters
 	return &CoreDNSAdapter{client: client, prefix: prefix, zone: zone}, nil
 }
 
@@ -86,7 +88,7 @@ func reverseDomain(domain string) string {
 }
 
 func (r *CoreDNSAdapter) Ping() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	_, err := r.client.Status(ctx, r.client.Endpoints()[0])
 	return err
@@ -100,7 +102,7 @@ func (r *CoreDNSAdapter) Register(service *bridge.Service) error {
 		return err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 
 	if service.TTL > 0 {
@@ -117,7 +119,7 @@ func (r *CoreDNSAdapter) Register(service *bridge.Service) error {
 
 func (r *CoreDNSAdapter) Deregister(service *bridge.Service) error {
 	key := r.serviceKey(service)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	_, err := r.client.Delete(ctx, key)
 	if err != nil {
@@ -133,7 +135,7 @@ func (r *CoreDNSAdapter) Refresh(service *bridge.Service) error {
 	if service.TTL <= 0 {
 		return r.Register(service)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	renewed, err := r.leases.Renew(ctx, r.client, r.serviceKey(service))
 	if err != nil || renewed {

@@ -19,6 +19,8 @@ func init() {
 	bridge.Register(new(Factory), "etcd")
 }
 
+const requestTimeout = 5 * time.Second
+
 type Factory struct{}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
@@ -47,7 +49,7 @@ type EtcdAdapter struct {
 }
 
 func (r *EtcdAdapter) Ping() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	_, err := r.client.Status(ctx, r.client.Endpoints()[0])
 	return err
@@ -66,7 +68,7 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 	key := r.serviceKey(service)
 	value := net.JoinHostPort(service.IP, strconv.Itoa(service.Port))
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 
 	var err error
@@ -85,7 +87,7 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
 	key := r.serviceKey(service)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 
 	_, err := r.client.Delete(ctx, key)
@@ -102,7 +104,7 @@ func (r *EtcdAdapter) Refresh(service *bridge.Service) error {
 	if service.TTL <= 0 {
 		return r.Register(service)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	renewed, err := r.leases.Renew(ctx, r.client, r.serviceKey(service))
 	if err != nil || renewed {
@@ -113,7 +115,7 @@ func (r *EtcdAdapter) Refresh(service *bridge.Service) error {
 
 func (r *EtcdAdapter) Services() ([]*bridge.Service, error) {
 	prefix := r.servicePrefix()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	res, err := r.client.Get(ctx, prefix, clientv3.WithPrefix())
 	if err != nil {

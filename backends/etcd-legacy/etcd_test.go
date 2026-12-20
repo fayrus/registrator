@@ -1,6 +1,7 @@
 package etcdlegacy
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	etcd2 "github.com/coreos/go-etcd/etcd"
+	"github.com/stretchr/testify/assert"
 	etcd "gopkg.in/coreos/go-etcd.v0/etcd"
 )
 
@@ -169,7 +171,9 @@ func TestFetchVersion_TimesOutOnSlowEndpoint(t *testing.T) {
 	defer srv.Close()
 	defer close(release)
 
-	_, err := fetchVersion(&http.Client{Timeout: 50 * time.Millisecond}, srv.URL)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := fetchVersion(ctx, srv.URL)
 	if err == nil {
 		t.Fatal("expected timeout error, got nil")
 	}
@@ -257,6 +261,23 @@ func TestNew_ReturnsErrorOnBadVersionReply(t *testing.T) {
 			if _, err := new(Factory).New(uri); err == nil {
 				t.Fatal("expected error, got nil")
 			}
+		})
+	}
+}
+
+func TestTTLSeconds(t *testing.T) {
+	tests := []struct {
+		name string
+		ttl  int
+		want uint64
+	}{
+		{"zero means no expiry", 0, 0},
+		{"positive passes through", 30, 30},
+		{"negative means no expiry", -1, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, ttlSeconds(tt.ttl))
 		})
 	}
 }

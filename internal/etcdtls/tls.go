@@ -31,7 +31,7 @@ func Build(certFile, keyFile, caFile string) (*tls.Config, error) {
 	}
 
 	if caFile != "" {
-		ca, err := os.ReadFile(caFile)
+		ca, err := os.ReadFile(caFile) //nolint:gosec // G304: the CA path comes from operator configuration (ETCD_CA_CERT_FILE)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read CA cert: %w", err)
 		}

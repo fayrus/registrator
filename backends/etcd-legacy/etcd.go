@@ -37,7 +37,9 @@ func newAdapter(uri *url.URL, timeout time.Duration) (*EtcdAdapter, error) {
 		urls = append(urls, "http://127.0.0.1:2379")
 	}
 
-	body, err := fetchVersion(&http.Client{Timeout: versionCheckTimeout}, urls[0])
+	ctx, cancel := context.WithTimeout(context.Background(), versionCheckTimeout)
+	body, err := fetchVersion(ctx, urls[0])
+	cancel()
 	if err != nil {
 		return nil, fmt.Errorf("etcd-legacy: error retrieving version: %w", err)
 	}
@@ -96,8 +98,12 @@ const versionCheckTimeout = 5 * time.Second
 // maxVersionSize is far larger than any real /version reply.
 const maxVersionSize = 64 << 10
 
-func fetchVersion(client *http.Client, baseURL string) ([]byte, error) {
-	res, err := client.Get(baseURL + "/version")
+func fetchVersion(ctx context.Context, baseURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/version", nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -180,9 +186,9 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 
 	var err error
 	if r.client != nil {
-		_, err = r.client.Set(path, addr, uint64(service.TTL))
+		_, err = r.client.Set(path, addr, ttlSeconds(service.TTL))
 	} else {
-		_, err = r.client2.Set(path, addr, uint64(service.TTL))
+		_, err = r.client2.Set(path, addr, ttlSeconds(service.TTL))
 	}
 
 	if err != nil {
@@ -277,4 +283,12 @@ func appendV2Services(prefix string, node *etcd2.Node, services *[]*bridge.Servi
 	if ok {
 		*services = append(*services, service)
 	}
+}
+
+// ttlSeconds converts a TTL for the etcd clients; a negative TTL means no expiry.
+func ttlSeconds(ttl int) uint64 {
+	if ttl < 0 {
+		return 0
+	}
+	return uint64(ttl)
 }

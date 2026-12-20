@@ -34,6 +34,8 @@ func zkConnect(servers []string, timeout time.Duration) (zkClient, error) {
 	return c, nil
 }
 
+const connectTimeout = 10 * time.Second
+
 type Factory struct {
 	connect func(servers []string, timeout time.Duration) (zkClient, error) // nil means zkConnect; tests fake it
 }
@@ -43,7 +45,7 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	if connect == nil {
 		connect = zkConnect
 	}
-	c, err := connect([]string{uri.Host}, (time.Second * 10))
+	c, err := connect([]string{uri.Host}, connectTimeout)
 	if err != nil {
 		return nil, err
 	}
