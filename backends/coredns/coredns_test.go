@@ -3,6 +3,7 @@ package coredns
 import (
 	"context"
 	"errors"
+	"net/url"
 	"testing"
 
 	"github.com/fayrus/registrator/internal/bridge"
@@ -153,4 +154,27 @@ func TestRefresh_WithoutTTLRewritesKey(t *testing.T) {
 
 	assert.Equal(t, 1, c.puts)
 	assert.Zero(t, c.grants+c.renewals)
+}
+
+func TestNew_NormalizesZone(t *testing.T) {
+	tests := map[string]string{
+		"":               "local",
+		"service.local":  "service.local",
+		"service.local.": "service.local",
+		".":              "local",
+	}
+	for zone, want := range tests {
+		t.Run(zone, func(t *testing.T) {
+			uri, err := url.Parse("coredns://127.0.0.1:1/skydns?zone=" + url.QueryEscape(zone))
+			require.NoError(t, err)
+
+			adapter, err := new(Factory).New(uri)
+			require.NoError(t, err)
+			a := adapter.(*CoreDNSAdapter)
+			t.Cleanup(func() { _ = a.Close() })
+
+			assert.Equal(t, want, a.zone)
+			assert.NotContains(t, a.serviceKey(newTestService("h:web:80", "web", "1.2.3.4", 80)), "//")
+		})
+	}
 }

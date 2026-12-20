@@ -21,7 +21,7 @@ func init() {
 type Factory struct{}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
-	zone := uri.Query().Get("zone")
+	zone := strings.Trim(uri.Query().Get("zone"), ".") // FQDN form: a trailing dot would leave an empty key segment
 	if zone == "" {
 		zone = "local"
 	}
