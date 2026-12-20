@@ -22,7 +22,15 @@ Usage of /bin/registrator:
   -ttl-refresh=0:           Frequency with which service TTLs are refreshed
 ```
 
-With `-deregister=always`, services are deregistered whenever a container exits; with `on-success`, only when it exits with code 0, is stopped by a signal, or was already removed (`--rm`). In both modes, a container that is running or restarting again by the time its exit is processed (restart policy, `docker restart`) keeps its registration.
+With `-deregister=always`, services are deregistered whenever a container exits; with `on-success`, only when it exits with code 0, is stopped by a signal, or was already removed (`--rm`). In both modes, a container that is running or restarting again by the time its exit is processed (restart policy, `docker restart`) keeps its registration. With `on-success` and `-ttl`, the services of a container that failed stay registered until their TTL expires; `-cleanup` does not remove them earlier.
+
+## Registered address
+
+By default, Registrator registers each published port with the host address and the published host port. A port bound to `0.0.0.0` is registered with the address the host name resolves to (IPv4 preferred); `-ip` sets the address explicitly. This applies on every network, including user-defined networks such as the default network Docker Compose creates.
+
+- `-internal` registers the container address and the container port instead, and also registers ports that are not published.
+- `-ip-from-container` registers the container address with the published host port.
+- `-useIpFromLabel` takes the address from a container label.
 
 If the registry backend is unavailable when a service should be registered or deregistered, Registrator retries the failed call. Each failed call waits 30 seconds before its first retry, and the wait doubles after each failure up to 5 minutes; Docker events, `-ttl-refresh` and `-resync` ticks, and a 30-second timer only retry calls whose wait has elapsed, so bursts of events do not add backend calls.
 

@@ -9,6 +9,7 @@ import (
 
 	dockerapi "github.com/fsouza/go-dockerclient"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewError(t *testing.T) {
@@ -232,4 +233,55 @@ func TestBridgeClose_SkipsAdapterWithoutClose(t *testing.T) {
 	b := &Bridge{registry: &recordingAdapter{}}
 
 	assert.NoError(t, b.Close())
+}
+
+func TestTmplHTTPGet(t *testing.T) {
+	big := strings.Repeat("x", maxHTTPGetBody+10)
+	tests := map[string]struct {
+		status int
+		body   string
+		want   string
+	}{
+		"success":        {status: http.StatusOK, body: "a,b", want: "a,b"},
+		"server error":   {status: http.StatusInternalServerError, body: "<html>error</html>", want: ""},
+		"not found":      {status: http.StatusNotFound, body: "missing", want: ""},
+		"oversized body": {status: http.StatusOK, body: big, want: ""},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer srv.Close()
+
+			assert.Equal(t, tt.want, string(tmplHTTPGet(srv.URL)))
+		})
+	}
+}
+
+func TestNewService_UserDefinedNetwork(t *testing.T) {
+	tests := map[string]struct {
+		internal bool
+		wantIP   string
+		wantPort int
+	}{
+		"published port uses the host binding": {wantIP: "192.168.1.10", wantPort: 8080},
+		"-internal uses the container address": {internal: true, wantIP: "172.20.0.5", wantPort: 80},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			b := newTestBridge(Config{Internal: tt.internal})
+			container := minimalContainer("", "")
+			container.HostConfig.NetworkMode = "app"
+			container.NetworkSettings.Networks = map[string]dockerapi.ContainerNetwork{"app": {IPAddress: "172.20.0.5"}}
+			port := servicePort(container, "80/tcp", []dockerapi.PortBinding{{HostIP: "192.168.1.10", HostPort: "8080"}})
+
+			service, err := b.newService(port, false)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantIP, service.IP)
+			assert.Equal(t, tt.wantPort, service.Port)
+		})
+	}
 }

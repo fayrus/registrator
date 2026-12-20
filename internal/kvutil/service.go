@@ -13,10 +13,12 @@ func ServiceFromKV(prefix, key, value string) (*bridge.Service, bool) {
 		return nil, false
 	}
 	relativeKey := strings.TrimPrefix(key, prefix)
-	keyParts := strings.SplitN(relativeKey, "/", 2)
-	if len(keyParts) != 2 || keyParts[0] == "" || keyParts[1] == "" {
+	// Generated IDs (host:container:port), the only ones cleanup acts on, never contain "/"; names may.
+	slash := strings.LastIndex(relativeKey, "/")
+	if slash <= 0 || slash == len(relativeKey)-1 {
 		return nil, false
 	}
+	name, id := relativeKey[:slash], relativeKey[slash+1:]
 	host, portText, err := net.SplitHostPort(value)
 	if err != nil {
 		return nil, false
@@ -26,8 +28,8 @@ func ServiceFromKV(prefix, key, value string) (*bridge.Service, bool) {
 		return nil, false
 	}
 	return &bridge.Service{
-		Name: keyParts[0],
-		ID:   keyParts[1],
+		Name: name,
+		ID:   id,
 		IP:   host,
 		Port: port,
 	}, true
