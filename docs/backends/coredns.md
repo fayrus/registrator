@@ -26,6 +26,10 @@ docker run -d \
 
 With this setup, a container named `web` will be resolvable at `web.service.local`.
 
+## TTL
+
+With `-ttl`, records use etcd leases and are renewed the same way as with [`etcd://`](etcd.md#ttl): one lease per record, renewed on each `-ttl-refresh` tick without rewriting the record.
+
 ## Cleanup
 
 The `coredns://` backend does not currently support `-cleanup`.
