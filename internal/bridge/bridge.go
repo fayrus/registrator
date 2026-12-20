@@ -444,7 +444,10 @@ func (b *Bridge) containerServices(containerId string) []*Service {
 func (b *Bridge) refreshContainer(containerId string) {
 	defer b.lockContainer(containerId)()
 	for _, service := range b.containerServices(containerId) {
-		if err := b.registry.Refresh(service); err != nil {
+		unlock := b.lockService(service.ID)
+		err := b.registry.Refresh(service)
+		unlock()
+		if err != nil {
 			log.Println("refresh failed:", service.ID, err)
 			continue
 		}
