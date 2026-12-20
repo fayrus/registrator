@@ -23,6 +23,9 @@ type fakeEtcdClient struct {
 	lastValue string
 	lastTTL   int64
 	closed    int
+	grants    int
+	puts      int
+	renewals  int
 }
 
 func (f *fakeEtcdClient) Get(ctx context.Context, key string, opts ...clientv3.OpOption) (*clientv3.GetResponse, error) {
@@ -33,6 +36,7 @@ func (f *fakeEtcdClient) Get(ctx context.Context, key string, opts ...clientv3.O
 func (f *fakeEtcdClient) Put(ctx context.Context, key, val string, opts ...clientv3.OpOption) (*clientv3.PutResponse, error) {
 	f.lastKey = key
 	f.lastValue = val
+	f.puts++
 	return nil, f.putErr
 }
 
@@ -43,10 +47,16 @@ func (f *fakeEtcdClient) Delete(ctx context.Context, key string, opts ...clientv
 
 func (f *fakeEtcdClient) Grant(ctx context.Context, ttl int64) (*clientv3.LeaseGrantResponse, error) {
 	f.lastTTL = ttl
+	f.grants++
 	if f.grantErr != nil {
 		return nil, f.grantErr
 	}
 	return &clientv3.LeaseGrantResponse{ID: 1}, nil
+}
+
+func (f *fakeEtcdClient) KeepAliveOnce(ctx context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error) {
+	f.renewals++
+	return &clientv3.LeaseKeepAliveResponse{ID: id, TTL: 30}, nil
 }
 
 func (f *fakeEtcdClient) Status(ctx context.Context, endpoint string) (*clientv3.StatusResponse, error) {
@@ -150,6 +160,54 @@ func TestRefresh_DelegatesToRegister(t *testing.T) {
 	}
 	if c.lastKey != "/services/web/web-1" {
 		t.Errorf("unexpected key: %s", c.lastKey)
+	}
+}
+
+func TestRefresh_WithTTLRenewsTheLease(t *testing.T) {
+	tests := map[string]struct {
+		setup                           func(t *testing.T, a *EtcdAdapter, svc *bridge.Service)
+		wantGrants, wantPuts, wantRenew int
+	}{
+		"lease granted at registration": {
+			setup:      func(t *testing.T, a *EtcdAdapter, svc *bridge.Service) { mustRegister(t, a, svc) },
+			wantGrants: 1, wantPuts: 1, wantRenew: 1,
+		},
+		"no known lease (Registrator restarted)": {
+			setup:      func(*testing.T, *EtcdAdapter, *bridge.Service) {},
+			wantGrants: 1, wantPuts: 1, wantRenew: 0,
+		},
+		"deregistered service": {
+			setup: func(t *testing.T, a *EtcdAdapter, svc *bridge.Service) {
+				mustRegister(t, a, svc)
+				if err := a.Deregister(svc); err != nil {
+					t.Fatalf("Deregister: %v", err)
+				}
+			},
+			wantGrants: 2, wantPuts: 2, wantRenew: 0,
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			c := &fakeEtcdClient{}
+			a := adapter(c)
+			svc := testService()
+			svc.TTL = 30
+			tt.setup(t, a, svc)
+
+			if err := a.Refresh(svc); err != nil {
+				t.Fatalf("Refresh: %v", err)
+			}
+			if c.grants != tt.wantGrants || c.puts != tt.wantPuts || c.renewals != tt.wantRenew {
+				t.Errorf("grants=%d puts=%d renewals=%d, want %d %d %d", c.grants, c.puts, c.renewals, tt.wantGrants, tt.wantPuts, tt.wantRenew)
+			}
+		})
+	}
+}
+
+func mustRegister(t *testing.T, a *EtcdAdapter, svc *bridge.Service) {
+	t.Helper()
+	if err := a.Register(svc); err != nil {
+		t.Fatalf("Register: %v", err)
 	}
 }
 

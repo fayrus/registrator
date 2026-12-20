@@ -40,10 +40,21 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	return &CoreDNSAdapter{client: client, prefix: prefix, zone: zone}, nil
 }
 
+type etcdClient interface {
+	Put(ctx context.Context, key, val string, opts ...clientv3.OpOption) (*clientv3.PutResponse, error)
+	Delete(ctx context.Context, key string, opts ...clientv3.OpOption) (*clientv3.DeleteResponse, error)
+	Grant(ctx context.Context, ttl int64) (*clientv3.LeaseGrantResponse, error)
+	KeepAliveOnce(ctx context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error)
+	Status(ctx context.Context, endpoint string) (*clientv3.StatusResponse, error)
+	Endpoints() []string
+	Close() error
+}
+
 type CoreDNSAdapter struct {
-	client *clientv3.Client
+	client etcdClient
 	prefix string
 	zone   string
+	leases etcdtls.Leases
 }
 
 // Close releases the etcd client and its connections.
@@ -93,11 +104,7 @@ func (r *CoreDNSAdapter) Register(service *bridge.Service) error {
 	defer cancel()
 
 	if service.TTL > 0 {
-		lease, lerr := r.client.Grant(ctx, int64(service.TTL))
-		if lerr != nil {
-			return lerr
-		}
-		_, err = r.client.Put(ctx, key, string(value), clientv3.WithLease(lease.ID))
+		err = r.leases.Put(ctx, r.client, key, string(value), int64(service.TTL))
 	} else {
 		_, err = r.client.Put(ctx, key, string(value))
 	}
@@ -115,11 +122,23 @@ func (r *CoreDNSAdapter) Deregister(service *bridge.Service) error {
 	_, err := r.client.Delete(ctx, key)
 	if err != nil {
 		log.Println("coredns: failed to deregister service:", err)
+		return err
 	}
-	return err
+	r.leases.Forget(key)
+	return nil
 }
 
+// Refresh renews the service's lease and registers it again only when no live lease is known.
 func (r *CoreDNSAdapter) Refresh(service *bridge.Service) error {
+	if service.TTL <= 0 {
+		return r.Register(service)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	renewed, err := r.leases.Renew(ctx, r.client, r.serviceKey(service))
+	if err != nil || renewed {
+		return err
+	}
 	return r.Register(service)
 }
 

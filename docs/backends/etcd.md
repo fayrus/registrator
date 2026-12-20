@@ -12,6 +12,10 @@ fayrus/registrator:latest etcd://localhost:2379
 
 The modern `etcd://` backend supports `-cleanup` by listing service keys under the configured prefix. Registrator expects keys in the same `<prefix>/<service-name>/<service-id>` layout it writes during registration.
 
+### TTL
+
+With `-ttl`, each service key is attached to an etcd lease of that many seconds. Registration grants the lease; each `-ttl-refresh` tick renews it with a keep-alive and does not rewrite the key, so a service holds one lease. If the lease is unknown (after Registrator restarts) or has already expired, the next refresh or resync grants a new lease and writes the key again. When Registrator stops refreshing, the lease and its key expire after the TTL.
+
 ### Multiple endpoints
 
 ```sh

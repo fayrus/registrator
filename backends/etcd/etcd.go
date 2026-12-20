@@ -34,6 +34,7 @@ type etcdClient interface {
 	Put(ctx context.Context, key, val string, opts ...clientv3.OpOption) (*clientv3.PutResponse, error)
 	Delete(ctx context.Context, key string, opts ...clientv3.OpOption) (*clientv3.DeleteResponse, error)
 	Grant(ctx context.Context, ttl int64) (*clientv3.LeaseGrantResponse, error)
+	KeepAliveOnce(ctx context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error)
 	Status(ctx context.Context, endpoint string) (*clientv3.StatusResponse, error)
 	Endpoints() []string
 	Close() error
@@ -42,6 +43,7 @@ type etcdClient interface {
 type EtcdAdapter struct {
 	client etcdClient
 	path   string
+	leases etcdtls.Leases
 }
 
 func (r *EtcdAdapter) Ping() error {
@@ -56,8 +58,12 @@ func (r *EtcdAdapter) Close() error {
 	return r.client.Close()
 }
 
+func (r *EtcdAdapter) serviceKey(service *bridge.Service) string {
+	return r.path + "/" + service.Name + "/" + service.ID
+}
+
 func (r *EtcdAdapter) Register(service *bridge.Service) error {
-	key := r.path + "/" + service.Name + "/" + service.ID
+	key := r.serviceKey(service)
 	value := net.JoinHostPort(service.IP, strconv.Itoa(service.Port))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -65,11 +71,7 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 
 	var err error
 	if service.TTL > 0 {
-		lease, lerr := r.client.Grant(ctx, int64(service.TTL))
-		if lerr != nil {
-			return lerr
-		}
-		_, err = r.client.Put(ctx, key, value, clientv3.WithLease(lease.ID))
+		err = r.leases.Put(ctx, r.client, key, value, int64(service.TTL))
 	} else {
 		_, err = r.client.Put(ctx, key, value)
 	}
@@ -81,7 +83,7 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 }
 
 func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
-	key := r.path + "/" + service.Name + "/" + service.ID
+	key := r.serviceKey(service)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -89,11 +91,23 @@ func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
 	_, err := r.client.Delete(ctx, key)
 	if err != nil {
 		log.Println("etcd: failed to deregister service:", err)
+		return err
 	}
-	return err
+	r.leases.Forget(key)
+	return nil
 }
 
+// Refresh renews the service's lease and registers it again only when no live lease is known.
 func (r *EtcdAdapter) Refresh(service *bridge.Service) error {
+	if service.TTL <= 0 {
+		return r.Register(service)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	renewed, err := r.leases.Renew(ctx, r.client, r.serviceKey(service))
+	if err != nil || renewed {
+		return err
+	}
 	return r.Register(service)
 }
 

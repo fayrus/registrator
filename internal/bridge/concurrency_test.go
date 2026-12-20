@@ -327,3 +327,23 @@ func TestCleanupSkipsServicesDeregisteredAfterListing(t *testing.T) {
 		})
 	}
 }
+
+// Backends keep per-service state (etcd leases), so a refresh must not overlap another call for the same service.
+func TestRefreshWaitsForOtherCallsOnTheSameService(t *testing.T) {
+	b, docker, rec := newLifecycleBridge(t, Config{RefreshTtl: 30, RefreshInterval: 10})
+	docker.put(webContainer("c1", "web", "80/tcp"))
+	b.Add("c1")
+	unlock := b.lockService(Hostname + ":web:80") // as a registration or deregistration in progress would
+
+	refreshed := finishes(b.Refresh)
+	select {
+	case <-refreshed:
+		t.Fatal("refresh ran while another call held the service")
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	<-refreshed
+
+	_, _, refreshes := rec.snapshot()
+	assert.Equal(t, []string{Hostname + ":web:80"}, refreshes)
+}
