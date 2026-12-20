@@ -616,14 +616,27 @@ func (b *Bridge) removeIfDangling(extService *Service, containerName string, lis
 	log.Println(extService.ID, "removed")
 }
 
+// isServiceRegistered includes services of dead containers, which stay registered until their TTL expires.
 func (b *Bridge) isServiceRegistered(name, containerName string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, listing := range b.services {
-		for _, service := range listing {
-			if service.Name == name && service.Origin.container.Name[1:] == containerName {
-				return true
-			}
+		if hasService(listing, name, containerName) {
+			return true
+		}
+	}
+	for _, dead := range b.deadContainers {
+		if hasService(dead.Services, name, containerName) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasService(services []*Service, name, containerName string) bool {
+	for _, service := range services {
+		if service.Name == name && service.Origin.container.Name[1:] == containerName {
+			return true
 		}
 	}
 	return false

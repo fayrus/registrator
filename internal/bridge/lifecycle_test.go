@@ -968,3 +968,25 @@ func TestPendingRegistration_VerifiesContainerBeforeRetry(t *testing.T) {
 		})
 	}
 }
+
+// With -deregister=on-success, a failed container's services stay registered until their TTL expires.
+func TestCleanup_KeepsServicesOfDeadContainersUntilTheirTTL(t *testing.T) {
+	b, docker, adapter := newLifecycleBridge(t, Config{Cleanup: true, DeregisterCheck: "on-success", RefreshTtl: 60, RefreshInterval: 20})
+	c := webContainer("c1", "web", "80/tcp")
+	docker.put(c)
+	b.Add("c1")
+	serviceID := Hostname + ":web:80"
+	docker.set(func(f *fakeDocker) {
+		c.State = dockerapi.State{ExitCode: 1}
+		f.listed = []string{}
+		f.nonExited = []string{}
+	})
+	b.RemoveOnExit("c1")
+	require.Contains(t, b.deadContainers, "c1", "the failed container's services are kept until their TTL")
+	adapter.external = []*Service{{ID: serviceID, Name: "web"}}
+
+	require.NoError(t, b.Sync(true))
+
+	_, deregistered, _ := adapter.snapshot()
+	assert.Empty(t, deregistered, "cleanup must not remove services kept by -deregister=on-success")
+}
