@@ -28,24 +28,24 @@ type fakeEtcdClient struct {
 	renewals  int
 }
 
-func (f *fakeEtcdClient) Get(ctx context.Context, key string, opts ...clientv3.OpOption) (*clientv3.GetResponse, error) {
+func (f *fakeEtcdClient) Get(_ context.Context, key string, _ ...clientv3.OpOption) (*clientv3.GetResponse, error) {
 	f.lastGet = key
 	return &clientv3.GetResponse{Kvs: f.kvs}, f.getErr
 }
 
-func (f *fakeEtcdClient) Put(ctx context.Context, key, val string, opts ...clientv3.OpOption) (*clientv3.PutResponse, error) {
+func (f *fakeEtcdClient) Put(_ context.Context, key, val string, _ ...clientv3.OpOption) (*clientv3.PutResponse, error) {
 	f.lastKey = key
 	f.lastValue = val
 	f.puts++
 	return nil, f.putErr
 }
 
-func (f *fakeEtcdClient) Delete(ctx context.Context, key string, opts ...clientv3.OpOption) (*clientv3.DeleteResponse, error) {
+func (f *fakeEtcdClient) Delete(_ context.Context, key string, _ ...clientv3.OpOption) (*clientv3.DeleteResponse, error) {
 	f.lastKey = key
 	return nil, f.delErr
 }
 
-func (f *fakeEtcdClient) Grant(ctx context.Context, ttl int64) (*clientv3.LeaseGrantResponse, error) {
+func (f *fakeEtcdClient) Grant(_ context.Context, ttl int64) (*clientv3.LeaseGrantResponse, error) {
 	f.lastTTL = ttl
 	f.grants++
 	if f.grantErr != nil {
@@ -54,12 +54,12 @@ func (f *fakeEtcdClient) Grant(ctx context.Context, ttl int64) (*clientv3.LeaseG
 	return &clientv3.LeaseGrantResponse{ID: 1}, nil
 }
 
-func (f *fakeEtcdClient) KeepAliveOnce(ctx context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error) {
+func (f *fakeEtcdClient) KeepAliveOnce(_ context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error) {
 	f.renewals++
 	return &clientv3.LeaseKeepAliveResponse{ID: id, TTL: 30}, nil
 }
 
-func (f *fakeEtcdClient) Status(ctx context.Context, endpoint string) (*clientv3.StatusResponse, error) {
+func (f *fakeEtcdClient) Status(_ context.Context, _ string) (*clientv3.StatusResponse, error) {
 	return nil, f.pingErr
 }
 

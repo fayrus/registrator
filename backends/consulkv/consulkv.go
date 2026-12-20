@@ -118,7 +118,7 @@ func (r *ConsulKVAdapter) Deregister(service *bridge.Service) error {
 	return err
 }
 
-func (r *ConsulKVAdapter) Refresh(service *bridge.Service) error {
+func (r *ConsulKVAdapter) Refresh(_ *bridge.Service) error {
 	return nil
 }
 

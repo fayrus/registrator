@@ -37,7 +37,7 @@ func newTestBridge(config Config) *Bridge {
 	}
 }
 
-func minimalContainer(hostIP, containerIP string) *dockerapi.Container {
+func minimalContainer(_, containerIP string) *dockerapi.Container {
 	return &dockerapi.Container{
 		ID:   "abcdef1234567890",
 		Name: "/test-container",
@@ -55,8 +55,8 @@ func minimalContainer(hostIP, containerIP string) *dockerapi.Container {
 	}
 }
 
-func TestIpFromContainer_UsesContainerIP(t *testing.T) {
-	b := newTestBridge(Config{IpFromContainer: true})
+func TestIPFromContainer_UsesContainerIP(t *testing.T) {
+	b := newTestBridge(Config{IPFromContainer: true})
 	port := ServicePort{
 		HostIP:      "192.168.1.10",
 		HostPort:    "32000",
@@ -91,8 +91,8 @@ func TestExecuteTagTemplate_InvalidTemplate(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestIpFromContainer_Disabled_UsesHostIP(t *testing.T) {
-	b := newTestBridge(Config{IpFromContainer: false})
+func TestIPFromContainer_Disabled_UsesHostIP(t *testing.T) {
+	b := newTestBridge(Config{IPFromContainer: false})
 	port := ServicePort{
 		HostIP:      "192.168.1.10",
 		HostPort:    "32000",

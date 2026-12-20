@@ -108,14 +108,14 @@ func (b *Bridge) clock() time.Time {
 	return time.Now()
 }
 
-func New(docker *dockerapi.Client, adapterUri string, config Config) (*Bridge, error) {
-	uri, err := url.Parse(adapterUri)
+func New(docker *dockerapi.Client, adapterURI string, config Config) (*Bridge, error) {
+	uri, err := url.Parse(adapterURI)
 	if err != nil {
-		return nil, errors.New("bad adapter uri: " + adapterUri)
+		return nil, errors.New("bad adapter uri: " + adapterURI)
 	}
 	factory, found := AdapterFactories.Lookup(uri.Scheme)
 	if !found {
-		return nil, errors.New("unrecognized adapter: " + adapterUri)
+		return nil, errors.New("unrecognized adapter: " + adapterURI)
 	}
 
 	log.Println("Using", uri.Scheme, "adapter:", uri)
@@ -203,29 +203,29 @@ func (b *Bridge) listContainers(opts dockerapi.ListContainersOptions) ([]dockera
 	return b.docker.ListContainers(opts)
 }
 
-func (b *Bridge) Add(containerId string) {
-	defer b.lockContainer(containerId)()
-	b.retryContainer(containerId)
-	b.add(containerId, false)
+func (b *Bridge) Add(containerID string) {
+	defer b.lockContainer(containerID)()
+	b.retryContainer(containerID)
+	b.add(containerID, false)
 }
 
-func (b *Bridge) Remove(containerId string) {
-	defer b.lockContainer(containerId)()
-	b.retryContainer(containerId)
-	b.remove(containerId, true)
+func (b *Bridge) Remove(containerID string) {
+	defer b.lockContainer(containerID)()
+	b.retryContainer(containerID)
+	b.remove(containerID, true)
 }
 
 // RemoveOnExit inspects under the container lock, so a restart's Add cannot slip between decision and removal.
-func (b *Bridge) RemoveOnExit(containerId string) {
-	defer b.lockContainer(containerId)()
-	b.retryContainer(containerId)
-	switch b.exitAction(containerId) {
+func (b *Bridge) RemoveOnExit(containerID string) {
+	defer b.lockContainer(containerID)()
+	b.retryContainer(containerID)
+	switch b.exitAction(containerID) {
 	case exitKeepRunning:
 		return
 	case exitDeregister:
-		b.remove(containerId, true)
+		b.remove(containerID, true)
 	default:
-		b.remove(containerId, false)
+		b.remove(containerID, false)
 	}
 }
 
@@ -408,18 +408,18 @@ func (b *Bridge) queueRegistration(containerID string, service *Service) {
 
 func (b *Bridge) Refresh() {
 	b.mu.Lock()
-	for containerId, deadContainer := range b.deadContainers {
+	for containerID, deadContainer := range b.deadContainers {
 		deadContainer.TTL -= b.config.RefreshInterval
 		if deadContainer.TTL <= 0 {
-			delete(b.deadContainers, containerId)
+			delete(b.deadContainers, containerID)
 		}
 	}
 	b.mu.Unlock()
 
 	b.retryPending()
 
-	for _, containerId := range b.registeredContainers() {
-		b.refreshContainer(containerId)
+	for _, containerID := range b.registeredContainers() {
+		b.refreshContainer(containerID)
 	}
 }
 
@@ -434,16 +434,16 @@ func (b *Bridge) registeredContainers() []string {
 }
 
 // containerServices returns a copy, so callers can use it without mu.
-func (b *Bridge) containerServices(containerId string) []*Service {
+func (b *Bridge) containerServices(containerID string) []*Service {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return slices.Clone(b.services[containerId])
+	return slices.Clone(b.services[containerID])
 }
 
 // refreshContainer reads services under the container lock, so ones removed since Refresh started are skipped.
-func (b *Bridge) refreshContainer(containerId string) {
-	defer b.lockContainer(containerId)()
-	for _, service := range b.containerServices(containerId) {
+func (b *Bridge) refreshContainer(containerID string) {
+	defer b.lockContainer(containerID)()
+	for _, service := range b.containerServices(containerID) {
 		unlock := b.lockService(service.ID)
 		err := b.registry.Refresh(service)
 		unlock()
@@ -451,7 +451,7 @@ func (b *Bridge) refreshContainer(containerId string) {
 			log.Println("refresh failed:", service.ID, err)
 			continue
 		}
-		log.Println("refreshed:", shortID(containerId), service.ID)
+		log.Println("refreshed:", shortID(containerID), service.ID)
 	}
 }
 
@@ -498,11 +498,11 @@ func (b *Bridge) removeStopped() error {
 	return nil
 }
 
-func (b *Bridge) syncContainer(containerId string, quiet bool) {
-	defer b.lockContainer(containerId)()
-	services := b.containerServices(containerId)
+func (b *Bridge) syncContainer(containerID string, quiet bool) {
+	defer b.lockContainer(containerID)()
+	services := b.containerServices(containerID)
 	if services == nil {
-		b.add(containerId, quiet)
+		b.add(containerID, quiet)
 		return
 	}
 	b.syncRegisteredServices(services)
@@ -576,10 +576,10 @@ func (b *Bridge) forgetDeregisteredUpTo(listedAt uint64) {
 }
 
 func (b *Bridge) removeStaleServices(nonExited []dockerapi.APIContainers) {
-	for _, listingId := range b.registeredContainers() {
-		if !isContainerActive(listingId, nonExited) {
-			log.Printf("stale: Removing service %s because it does not exist", listingId)
-			b.RemoveOnExit(listingId) // synchronous, so shutdown waits for the deregistration
+	for _, listingID := range b.registeredContainers() {
+		if !isContainerActive(listingID, nonExited) {
+			log.Printf("stale: Removing service %s because it does not exist", listingID)
+			b.RemoveOnExit(listingID) // synchronous, so shutdown waits for the deregistration
 		}
 	}
 }
@@ -643,24 +643,24 @@ func hasService(services []*Service, name, containerName string) bool {
 }
 
 // add must be called with the container lock held.
-func (b *Bridge) add(containerId string, quiet bool) {
+func (b *Bridge) add(containerID string, quiet bool) {
 	b.mu.Lock()
-	if d := b.deadContainers[containerId]; d != nil {
-		b.services[containerId] = d.Services
-		delete(b.deadContainers, containerId)
+	if d := b.deadContainers[containerID]; d != nil {
+		b.services[containerID] = d.Services
+		delete(b.deadContainers, containerID)
 	}
-	exists := b.services[containerId] != nil
+	exists := b.services[containerID] != nil
 	b.mu.Unlock()
 
 	if exists {
-		log.Println("container, ", shortID(containerId), ", already exists, ignoring")
+		log.Println("container, ", shortID(containerID), ", already exists, ignoring")
 		// Alternatively, remove and readd or resubmit.
 		return
 	}
 
-	container, err := b.inspectContainer(containerId)
+	container, err := b.inspectContainer(containerID)
 	if err != nil {
-		log.Println("unable to inspect container:", shortID(containerId), err)
+		log.Println("unable to inspect container:", shortID(containerID), err)
 		return
 	}
 
@@ -749,11 +749,11 @@ func (b *Bridge) newService(port ServicePort, isgroup bool) (*Service, error) {
 
 	metadata, metadataFromPort := serviceMetaData(container.Config, port.ExposedPort, port.PortType)
 
-	if mapDefault(metadata, "ignore", "") != "" {
+	if metadata["ignore"] != "" {
 		return nil, nil
 	}
 
-	serviceName := mapDefault(metadata, "name", "")
+	serviceName := metadata["name"]
 	if serviceName == "" {
 		if b.config.Explicit {
 			return nil, nil
@@ -779,17 +779,17 @@ func (b *Bridge) newService(port ServicePort, isgroup bool) (*Service, error) {
 
 	b.resolveServiceIP(service, port, container)
 
-	tags, err := b.serviceTags(mapDefault(metadata, "tags", ""), container)
+	tags, err := b.serviceTags(metadata["tags"], container)
 	if err != nil {
 		return nil, err
 	}
 	service.Tags = tags
 	if port.PortType == "udp" {
 		service.Tags = append(service.Tags, "udp")
-		service.ID = service.ID + ":udp"
+		service.ID += ":udp"
 	}
 
-	if id := mapDefault(metadata, "id", ""); id != "" {
+	if id := metadata["id"]; id != "" {
 		service.ID = id
 	}
 
@@ -797,7 +797,7 @@ func (b *Bridge) newService(port ServicePort, isgroup bool) (*Service, error) {
 	delete(metadata, "tags")
 	delete(metadata, "name")
 	service.Attrs = metadata
-	service.TTL = b.config.RefreshTtl
+	service.TTL = b.config.RefreshTTL
 
 	return service, nil
 }
@@ -843,33 +843,33 @@ func resolvePortHostIP(port ServicePort) (ServicePort, string) {
 }
 
 // resolveServiceIP applies IP override options in priority order:
-// IpFromContainer → UseIpFromLabel → container NetworkMode.
+// IPFromContainer → UseIPFromLabel → container NetworkMode.
 func (b *Bridge) resolveServiceIP(service *Service, port ServicePort, container *dockerapi.Container) {
-	if b.config.IpFromContainer {
+	if b.config.IPFromContainer {
 		service.IP = port.ExposedIP
 	}
 
-	if b.config.UseIpFromLabel != "" {
-		containerIp := container.Config.Labels[b.config.UseIpFromLabel]
-		if containerIp != "" {
-			if slashIndex := strings.LastIndex(containerIp, "/"); slashIndex > -1 {
-				service.IP = containerIp[:slashIndex]
+	if b.config.UseIPFromLabel != "" {
+		containerIP := container.Config.Labels[b.config.UseIPFromLabel]
+		if containerIP != "" {
+			if slashIndex := strings.LastIndex(containerIP, "/"); slashIndex > -1 {
+				service.IP = containerIP[:slashIndex]
 			} else {
-				service.IP = containerIp
+				service.IP = containerIP
 			}
-			log.Println("using container IP " + service.IP + " from label '" + b.config.UseIpFromLabel + "'")
+			log.Println("using container IP " + service.IP + " from label '" + b.config.UseIPFromLabel + "'")
 		} else {
-			log.Println("Label '" + b.config.UseIpFromLabel + "' not found in container configuration")
+			log.Println("Label '" + b.config.UseIPFromLabel + "' not found in container configuration")
 		}
 	}
 
 	// NetworkMode can point to another container (kubernetes pods)
 	if strings.HasPrefix(container.HostConfig.NetworkMode, "container:") {
-		networkContainerId := strings.Split(container.HostConfig.NetworkMode, ":")[1]
-		log.Println(service.Name + ": detected container NetworkMode, linked to: " + shortID(networkContainerId))
-		networkContainer, err := b.inspectContainer(networkContainerId)
+		networkContainerID := strings.Split(container.HostConfig.NetworkMode, ":")[1]
+		log.Println(service.Name + ": detected container NetworkMode, linked to: " + shortID(networkContainerID))
+		networkContainer, err := b.inspectContainer(networkContainerID)
 		if err != nil {
-			log.Println("unable to inspect network container:", shortID(networkContainerId), err)
+			log.Println("unable to inspect network container:", shortID(networkContainerID), err)
 			return
 		}
 		service.IP = networkContainer.NetworkSettings.IPAddress
@@ -896,9 +896,9 @@ func buildTagFuncMap() template.FuncMap {
 		"strSlice":          tmplStrSlice,
 		"sIndex":            tmplSIndex,
 		"mIndex":            func(k string, m map[string]string) string { return m[k] },
-		"toUpper":           func(v string) string { return strings.ToUpper(v) },
-		"toLower":           func(v string) string { return strings.ToLower(v) },
-		"replace":           func(n int, old, new, v string) string { return strings.Replace(v, old, new, n) },
+		"toUpper":           strings.ToUpper,
+		"toLower":           strings.ToLower,
+		"replace":           func(n int, old, repl, v string) string { return strings.Replace(v, old, repl, n) },
 		"join":              func(sep string, s []string) string { return strings.Join(s, sep) },
 		"split":             func(sep, v string) []string { return strings.Split(v, sep) },
 		"splitIndex":        tmplSplitIndex,
@@ -930,7 +930,7 @@ func tmplStrSlice(v string, i ...int) string {
 
 func tmplSIndex(i int, s []string) string {
 	if i < 0 {
-		i = i * -1
+		i *= -1
 		if i >= len(s) {
 			return s[0]
 		}
@@ -945,7 +945,7 @@ func tmplSIndex(i int, s []string) string {
 func tmplSplitIndex(i int, sep, v string) string {
 	l := strings.Split(v, sep)
 	if i < 0 {
-		i = i * -1
+		i *= -1
 		if i >= len(l) {
 			return l[0]
 		}
@@ -1015,24 +1015,24 @@ func tmplJSONParse(b []byte, k string) string {
 }
 
 // remove must be called with the container lock held.
-func (b *Bridge) remove(containerId string, deregister bool) {
+func (b *Bridge) remove(containerID string, deregister bool) {
 	b.mu.Lock()
 	for id, pending := range b.pendingMap(pendingRegister) {
-		if pending.containerID == containerId {
+		if pending.containerID == containerID {
 			delete(b.pendingRegistrations, id)
 		}
 	}
-	services := b.services[containerId]
+	services := b.services[containerID]
 	var deadServices []*Service
-	if d := b.deadContainers[containerId]; d != nil && deregister {
+	if d := b.deadContainers[containerID]; d != nil && deregister {
 		deadServices = d.Services
-		delete(b.deadContainers, containerId)
-	} else if !deregister && b.config.RefreshTtl != 0 && services != nil {
+		delete(b.deadContainers, containerID)
+	} else if !deregister && b.config.RefreshTTL != 0 && services != nil {
 		// need to stop the refreshing, but can't delete it yet
-		b.deadContainers[containerId] = &DeadContainer{b.config.RefreshTtl, services}
+		b.deadContainers[containerID] = &DeadContainer{b.config.RefreshTTL, services}
 	}
 	if !deregister {
-		delete(b.services, containerId)
+		delete(b.services, containerID)
 	}
 	b.mu.Unlock()
 	if !deregister {
@@ -1040,14 +1040,14 @@ func (b *Bridge) remove(containerId string, deregister bool) {
 	}
 
 	// Services stay listed until deregistered, so dangling cleanup does not deregister them too.
-	b.deregisterAll(containerId, services)
-	b.deregisterAll(containerId, deadServices)
+	b.deregisterAll(containerID, services)
+	b.deregisterAll(containerID, deadServices)
 	b.mu.Lock()
-	delete(b.services, containerId)
+	delete(b.services, containerID)
 	b.mu.Unlock()
 }
 
-func (b *Bridge) deregisterAll(containerId string, services []*Service) {
+func (b *Bridge) deregisterAll(containerID string, services []*Service) {
 	for _, service := range services {
 		unlock := b.lockService(service.ID)
 		err := b.registry.Deregister(service)
@@ -1062,7 +1062,7 @@ func (b *Bridge) deregisterAll(containerId string, services []*Service) {
 			b.mu.Unlock()
 			continue
 		}
-		log.Println("removed:", shortID(containerId), service.ID)
+		log.Println("removed:", shortID(containerID), service.ID)
 	}
 }
 
@@ -1080,27 +1080,27 @@ const (
 // exitAction decides what a "die" event does with the container's services.
 // A container that is running or restarting again (restart policy, docker
 // restart) keeps its registration in every -deregister mode.
-func (b *Bridge) exitAction(containerId string) exitAction {
+func (b *Bridge) exitAction(containerID string) exitAction {
 	always := b.config.DeregisterCheck == "always"
-	container, err := b.inspectContainer(containerId)
+	container, err := b.inspectContainer(containerID)
 	var noSuch *dockerapi.NoSuchContainer
 	if errors.As(err, &noSuch) {
 		// the container has already been removed from Docker
 		// e.g. probabably run with "--rm" to remove immediately
 		// so its exit code is not accessible
-		log.Printf("registrator: container %v was removed, could not fetch exit code", shortID(containerId))
+		log.Printf("registrator: container %v was removed, could not fetch exit code", shortID(containerID))
 		return exitDeregister
 	}
 
 	switch {
 	case err != nil && always:
-		log.Printf("registrator: error fetching status for container %v on \"die\" event, deregistering: %v\n", shortID(containerId), err)
+		log.Printf("registrator: error fetching status for container %v on \"die\" event, deregistering: %v\n", shortID(containerID), err)
 		return exitDeregister
 	case err != nil:
-		log.Printf("registrator: error fetching status for container %v on \"die\" event: %v\n", shortID(containerId), err)
+		log.Printf("registrator: error fetching status for container %v on \"die\" event: %v\n", shortID(containerID), err)
 		return exitKeepRegistered
 	case container.State.Running || container.State.Restarting:
-		log.Printf("registrator: not removing container %v, still running", shortID(containerId))
+		log.Printf("registrator: not removing container %v, still running", shortID(containerID))
 		return exitKeepRunning
 	case always:
 		return exitDeregister

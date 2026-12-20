@@ -19,20 +19,20 @@ type fakeV0Client struct {
 	lastGet string
 }
 
-func (f *fakeV0Client) Set(key string, value string, ttl uint64) (*etcd.Response, error) {
+func (f *fakeV0Client) Set(_, _ string, _ uint64) (*etcd.Response, error) {
 	return nil, nil
 }
 
-func (f *fakeV0Client) Delete(key string, recursive bool) (*etcd.Response, error) {
+func (f *fakeV0Client) Delete(_ string, _ bool) (*etcd.Response, error) {
 	return nil, nil
 }
 
-func (f *fakeV0Client) Get(key string, sort, recursive bool) (*etcd.Response, error) {
+func (f *fakeV0Client) Get(key string, _, _ bool) (*etcd.Response, error) {
 	f.lastGet = key
 	return &etcd.Response{Node: f.node}, f.getErr
 }
 
-func (f *fakeV0Client) SendRequest(rr *etcd.RawRequest) (*etcd.RawResponse, error) {
+func (f *fakeV0Client) SendRequest(_ *etcd.RawRequest) (*etcd.RawResponse, error) {
 	return nil, nil
 }
 
@@ -46,20 +46,20 @@ type fakeV2Client struct {
 	lastGet string
 }
 
-func (f *fakeV2Client) Set(key string, value string, ttl uint64) (*etcd2.Response, error) {
+func (f *fakeV2Client) Set(_, _ string, _ uint64) (*etcd2.Response, error) {
 	return nil, nil
 }
 
-func (f *fakeV2Client) Delete(key string, recursive bool) (*etcd2.Response, error) {
+func (f *fakeV2Client) Delete(_ string, _ bool) (*etcd2.Response, error) {
 	return nil, nil
 }
 
-func (f *fakeV2Client) Get(key string, sort, recursive bool) (*etcd2.Response, error) {
+func (f *fakeV2Client) Get(key string, _, _ bool) (*etcd2.Response, error) {
 	f.lastGet = key
 	return &etcd2.Response{Node: f.node}, f.getErr
 }
 
-func (f *fakeV2Client) SendRequest(rr *etcd2.RawRequest) (*etcd2.RawResponse, error) {
+func (f *fakeV2Client) SendRequest(_ *etcd2.RawRequest) (*etcd2.RawResponse, error) {
 	return nil, nil
 }
 
@@ -163,7 +163,7 @@ func TestServices_SkipsMalformedEntries(t *testing.T) {
 
 func TestFetchVersion_TimesOutOnSlowEndpoint(t *testing.T) {
 	release := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		<-release
 	}))
 	defer srv.Close()
@@ -188,7 +188,7 @@ func TestNew_SelectsClientFromVersion(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = w.Write([]byte(tc.version))
 			}))
 			defer srv.Close()
@@ -244,7 +244,7 @@ func TestNew_ReturnsErrorOnBadVersionReply(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = w.Write([]byte(tc.body))
 			}))

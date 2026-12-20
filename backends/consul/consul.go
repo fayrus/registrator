@@ -42,8 +42,8 @@ func init() {
 }
 
 func (r *ConsulAdapter) interpolateService(script string, service *bridge.Service) string {
-	withIp := strings.ReplaceAll(script, "$SERVICE_IP", service.IP)
-	withPort := strings.ReplaceAll(withIp, "$SERVICE_PORT", strconv.Itoa(service.Port))
+	withIP := strings.ReplaceAll(script, "$SERVICE_IP", service.IP)
+	withPort := strings.ReplaceAll(withIP, "$SERVICE_PORT", strconv.Itoa(service.Port))
 	return withPort
 }
 
@@ -51,9 +51,10 @@ type Factory struct{}
 
 func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	config := consulapi.DefaultConfig()
-	if uri.Scheme == "consul-unix" {
+	switch {
+	case uri.Scheme == "consul-unix":
 		config.Address = strings.TrimPrefix(uri.String(), "consul-")
-	} else if uri.Scheme == "consul-tls" {
+	case uri.Scheme == "consul-tls":
 		tlsConfigDesc := &consulapi.TLSConfig{
 			Address:            uri.Host,
 			CAFile:             os.Getenv("CONSUL_CACERT"),
@@ -70,7 +71,7 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 		transport.TLSClientConfig = tlsConfig
 		config.Transport = transport
 		config.Address = uri.Host
-	} else if uri.Host != "" {
+	case uri.Host != "":
 		config.Address = uri.Host
 	}
 	client, err := consulapi.NewClient(config)
@@ -202,7 +203,7 @@ func (r *ConsulAdapter) Deregister(service *bridge.Service) error {
 	return r.client.Agent().ServiceDeregisterOpts(service.ID, q)
 }
 
-func (r *ConsulAdapter) Refresh(service *bridge.Service) error {
+func (r *ConsulAdapter) Refresh(_ *bridge.Service) error {
 	return nil
 }
 

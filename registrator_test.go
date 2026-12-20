@@ -24,7 +24,7 @@ type flakyFactory struct {
 	closeErr         error
 }
 
-func (f *flakyFactory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
+func (f *flakyFactory) New(_ *url.URL) (bridge.RegistryAdapter, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -62,15 +62,15 @@ func (a *flakyAdapter) Close() error {
 	return a.factory.closeErr
 }
 
-func (a *flakyAdapter) Register(service *bridge.Service) error {
+func (a *flakyAdapter) Register(_ *bridge.Service) error {
 	return nil
 }
 
-func (a *flakyAdapter) Deregister(service *bridge.Service) error {
+func (a *flakyAdapter) Deregister(_ *bridge.Service) error {
 	return nil
 }
 
-func (a *flakyAdapter) Refresh(service *bridge.Service) error {
+func (a *flakyAdapter) Refresh(_ *bridge.Service) error {
 	return nil
 }
 
@@ -136,7 +136,7 @@ func TestEventsChannel_KeepsBurstWhileLoopIsBusy(t *testing.T) {
 
 	const burst = 500
 	delivered := 0
-	for i := 0; i < burst; i++ {
+	for range burst {
 		select {
 		case events <- &dockerapi.APIEvents{Status: "start"}:
 			delivered++
@@ -149,9 +149,9 @@ func TestEventsChannel_KeepsBurstWhileLoopIsBusy(t *testing.T) {
 
 func TestValidateFlagsRejectsNegativeTtlValues(t *testing.T) {
 	// validateFlags reads the flag values, so save and restore them.
-	origTtl, origRefresh, origResync := *refreshTtl, *refreshInterval, *resyncInterval
+	origTTL, origRefresh, origResync := *refreshTTL, *refreshInterval, *resyncInterval
 	t.Cleanup(func() {
-		*refreshTtl, *refreshInterval, *resyncInterval = origTtl, origRefresh, origResync
+		*refreshTTL, *refreshInterval, *resyncInterval = origTTL, origRefresh, origResync
 	})
 
 	tests := []struct {
@@ -200,7 +200,7 @@ func TestValidateFlagsRejectsNegativeTtlValues(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			*refreshTtl, *refreshInterval, *resyncInterval = tc.ttl, tc.refresh, tc.resync
+			*refreshTTL, *refreshInterval, *resyncInterval = tc.ttl, tc.refresh, tc.resync
 			err := validateFlags()
 			if tc.wantErr {
 				require.Error(t, err)

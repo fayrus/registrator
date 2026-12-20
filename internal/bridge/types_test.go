@@ -4,7 +4,7 @@ import "net/url"
 
 type fakeFactory struct{}
 
-func (f *fakeFactory) New(uri *url.URL) (RegistryAdapter, error) {
+func (f *fakeFactory) New(_ *url.URL) (RegistryAdapter, error) {
 	return &fakeAdapter{}, nil
 }
 
@@ -13,13 +13,13 @@ type fakeAdapter struct{}
 func (f *fakeAdapter) Ping() error {
 	return nil
 }
-func (f *fakeAdapter) Register(service *Service) error {
+func (f *fakeAdapter) Register(_ *Service) error {
 	return nil
 }
-func (f *fakeAdapter) Deregister(service *Service) error {
+func (f *fakeAdapter) Deregister(_ *Service) error {
 	return nil
 }
-func (f *fakeAdapter) Refresh(service *Service) error {
+func (f *fakeAdapter) Refresh(_ *Service) error {
 	return nil
 }
 func (f *fakeAdapter) Services() ([]*Service, error) {

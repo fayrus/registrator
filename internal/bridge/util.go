@@ -7,14 +7,6 @@ import (
 	dockerapi "github.com/fsouza/go-dockerclient"
 )
 
-func mapDefault(m map[string]string, key, defaultValue string) string {
-	v, ok := m[key]
-	if !ok || v == "" {
-		return defaultValue
-	}
-	return v
-}
-
 // shortID returns the first 12 characters of a container ID for logging,
 // or the whole value when it is shorter (e.g. a container name).
 func shortID(id string) string {

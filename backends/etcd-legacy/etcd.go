@@ -125,7 +125,7 @@ type EtcdAdapter struct {
 }
 
 type etcdV0Client interface {
-	Set(key string, value string, ttl uint64) (*etcd.Response, error)
+	Set(key, value string, ttl uint64) (*etcd.Response, error)
 	Delete(key string, recursive bool) (*etcd.Response, error)
 	Get(key string, sort, recursive bool) (*etcd.Response, error)
 	SendRequest(rr *etcd.RawRequest) (*etcd.RawResponse, error)
@@ -133,7 +133,7 @@ type etcdV0Client interface {
 }
 
 type etcdV2Client interface {
-	Set(key string, value string, ttl uint64) (*etcd2.Response, error)
+	Set(key, value string, ttl uint64) (*etcd2.Response, error)
 	Delete(key string, recursive bool) (*etcd2.Response, error)
 	Get(key string, sort, recursive bool) (*etcd2.Response, error)
 	SendRequest(rr *etcd2.RawRequest) (*etcd2.RawResponse, error)

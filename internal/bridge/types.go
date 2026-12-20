@@ -23,11 +23,11 @@ type Config struct {
 	HostIP          string
 	Internal        bool
 	Explicit        bool
-	UseIpFromLabel  string
-	IpFromContainer bool
+	UseIPFromLabel  string
+	IPFromContainer bool
 	ForceTags       string
 	TrimServiceTags bool
-	RefreshTtl      int
+	RefreshTTL      int
 	RefreshInterval int
 	DeregisterCheck string
 	Cleanup         bool

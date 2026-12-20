@@ -48,48 +48,56 @@ func (f *fakeDocker) serve(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	switch {
 	case strings.HasSuffix(path, "/containers/json"):
-		if hook := f.onList; hook != nil {
-			f.mu.Unlock()
-			hook()
-			f.mu.Lock()
-		}
-		if f.listFail {
-			http.Error(w, "list failed", http.StatusInternalServerError)
-			return
-		}
-		ids := f.listed
-		if r.URL.Query().Get("filters") != "" {
-			if f.filterFail {
-				http.Error(w, "filtered list failed", http.StatusInternalServerError)
-				return
-			}
-			ids = f.nonExited
-		}
-		out := make([]dockerapi.APIContainers, 0, len(ids))
-		for _, id := range ids {
-			out = append(out, dockerapi.APIContainers{ID: id})
-		}
-		writeJSON(w, out)
+		f.serveList(w, r.URL.Query().Get("filters") != "")
 	case strings.HasPrefix(path, "/containers/") && strings.HasSuffix(path, "/json"):
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "/containers/"), "/json")
-		if hook := f.onInspect; hook != nil {
-			f.mu.Unlock()
-			hook(id)
-			f.mu.Lock()
-		}
-		if f.inspectFail[id] {
-			http.Error(w, "inspect failed", http.StatusInternalServerError)
-			return
-		}
-		c, ok := f.containers[id]
-		if !ok {
-			http.Error(w, "no such container", http.StatusNotFound)
-			return
-		}
-		writeJSON(w, c)
+		f.serveInspect(w, strings.TrimSuffix(strings.TrimPrefix(path, "/containers/"), "/json"))
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// serveList and serveInspect run with f.mu held; hooks run without it.
+func (f *fakeDocker) serveList(w http.ResponseWriter, filtered bool) {
+	if hook := f.onList; hook != nil {
+		f.mu.Unlock()
+		hook()
+		f.mu.Lock()
+	}
+	if f.listFail {
+		http.Error(w, "list failed", http.StatusInternalServerError)
+		return
+	}
+	ids := f.listed
+	if filtered {
+		if f.filterFail {
+			http.Error(w, "filtered list failed", http.StatusInternalServerError)
+			return
+		}
+		ids = f.nonExited
+	}
+	out := make([]dockerapi.APIContainers, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, dockerapi.APIContainers{ID: id})
+	}
+	writeJSON(w, out)
+}
+
+func (f *fakeDocker) serveInspect(w http.ResponseWriter, id string) {
+	if hook := f.onInspect; hook != nil {
+		f.mu.Unlock()
+		hook(id)
+		f.mu.Lock()
+	}
+	if f.inspectFail[id] {
+		http.Error(w, "inspect failed", http.StatusInternalServerError)
+		return
+	}
+	c, ok := f.containers[id]
+	if !ok {
+		http.Error(w, "no such container", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, c)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -360,9 +368,9 @@ func TestRestart_EventOrder(t *testing.T) {
 		docker.put(c)
 		b.Add("c1")
 
-		docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
+		docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
 		b.RemoveOnExit("c1") // die: the container has stopped
-		docker.set(func(f *fakeDocker) { c.State = dockerapi.State{Running: true} })
+		docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{Running: true} })
 		b.Add("c1") // start: registers it again
 
 		registered, deregistered, _ := adapter.snapshot()
@@ -386,12 +394,12 @@ func TestRemove_DeregisterFailureDoesNotStopOtherServices(t *testing.T) {
 }
 
 func TestDeadContainer_TTLLifecycle(t *testing.T) {
-	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTtl: 30, RefreshInterval: 10})
+	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTTL: 30, RefreshInterval: 10})
 	c := webContainer("c1", "web", "80/tcp")
 	docker.put(c)
 	b.Add("c1")
 
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
 	b.RemoveOnExit("c1")
 
 	require.Contains(t, b.deadContainers, "c1", "a failed container is kept as dead while its TTL lasts")
@@ -411,12 +419,12 @@ func TestDeadContainer_TTLLifecycle(t *testing.T) {
 }
 
 func TestDeadContainer_RestartRestoresServices(t *testing.T) {
-	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTtl: 30, RefreshInterval: 10})
+	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTTL: 30, RefreshInterval: 10})
 	c := webContainer("c1", "web", "80/tcp")
 	docker.put(c)
 	b.Add("c1")
 
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
 	b.RemoveOnExit("c1")
 	require.Contains(t, b.deadContainers, "c1")
 
@@ -429,11 +437,11 @@ func TestDeadContainer_RestartRestoresServices(t *testing.T) {
 }
 
 func TestRemove_DeregistersDeadContainerServices(t *testing.T) {
-	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTtl: 30, RefreshInterval: 10})
+	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTTL: 30, RefreshInterval: 10})
 	c := webContainer("c1", "web", "80/tcp")
 	docker.put(c)
 	b.Add("c1")
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
 	b.RemoveOnExit("c1")
 	require.Contains(t, b.deadContainers, "c1")
 
@@ -694,7 +702,7 @@ func stopWithFailedDeregistration(t *testing.T, config Config) (*Bridge, *fakeDo
 	docker.put(c)
 	b.Add("c1")
 	adapter.setFailDeregister(Hostname+":web:80", true)
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
 	b.RemoveOnExit("c1")
 	require.Equal(t, []string{Hostname + ":web:80"}, b.pendingIDs())
 	return b, docker, adapter, c, clock
@@ -752,7 +760,7 @@ func TestPendingDeregistration_DroppedWhenServiceIsRegisteredAgain(t *testing.T)
 	b, docker, adapter, c, clock := stopWithFailedDeregistration(t, Config{DeregisterCheck: "always"})
 
 	// The container comes back before the backend recovers.
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{Running: true} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{Running: true} })
 	b.Add("c1")
 	assert.Empty(t, b.pendingIDs(), "a successful registration cancels the pending deregistration")
 
@@ -786,12 +794,12 @@ func TestPendingDeregistration_GivesUpAfterMaxAttempts(t *testing.T) {
 }
 
 func TestPendingDeregistration_IncludesDeadContainerServices(t *testing.T) {
-	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTtl: 30, RefreshInterval: 10})
+	b, docker, adapter := newLifecycleBridge(t, Config{DeregisterCheck: "on-success", RefreshTTL: 30, RefreshInterval: 10})
 	clock := useFakeClock(b)
 	c := webContainer("c1", "web", "80/tcp")
 	docker.put(c)
 	b.Add("c1")
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 1} })
 	b.RemoveOnExit("c1")
 	require.Contains(t, b.deadContainers, "c1")
 
@@ -853,7 +861,7 @@ func TestPendingRegistration_NoAttemptLimit(t *testing.T) {
 	adapter.setFailRegister(Hostname+":web:80", true)
 	b.Add("c1")
 
-	for i := 0; i < 3*maxDeregisterAttempts; i++ {
+	for range 3 * maxDeregisterAttempts {
 		clock.advance(maxRetryDelay)
 		b.RetryPending()
 	}
@@ -874,7 +882,7 @@ func TestPendingRegistration_DroppedWhenContainerStops(t *testing.T) {
 	b.Add("c1")
 	require.Equal(t, []string{Hostname + ":web:443"}, b.pendingRegistrationIDs())
 
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
 	b.RemoveOnExit("c1")
 	assert.Empty(t, b.pendingRegistrationIDs())
 
@@ -904,7 +912,7 @@ func TestPendingRegistration_ResyncHonorsBackoff(t *testing.T) {
 	b.Add("c1")
 	require.Equal(t, 1, adapter.registerCallCount())
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		clock.advance(initialRetryDelay / 4)
 		require.NoError(t, b.Sync(true))
 	}
@@ -930,7 +938,7 @@ func TestPendingRegistration_VerifiesContainerBeforeRetry(t *testing.T) {
 	}{
 		{
 			name: "drops it when the container stopped without a die event",
-			stop: func(f *fakeDocker, c *dockerapi.Container) { c.State = dockerapi.State{ExitCode: 0} },
+			stop: func(_ *fakeDocker, c *dockerapi.Container) { c.State = dockerapi.State{ExitCode: 0} },
 		},
 		{
 			name: "drops it when the container was removed",
@@ -971,7 +979,7 @@ func TestPendingRegistration_VerifiesContainerBeforeRetry(t *testing.T) {
 
 // With -deregister=on-success, a failed container's services stay registered until their TTL expires.
 func TestCleanup_KeepsServicesOfDeadContainersUntilTheirTTL(t *testing.T) {
-	b, docker, adapter := newLifecycleBridge(t, Config{Cleanup: true, DeregisterCheck: "on-success", RefreshTtl: 60, RefreshInterval: 20})
+	b, docker, adapter := newLifecycleBridge(t, Config{Cleanup: true, DeregisterCheck: "on-success", RefreshTTL: 60, RefreshInterval: 20})
 	c := webContainer("c1", "web", "80/tcp")
 	docker.put(c)
 	b.Add("c1")
