@@ -233,3 +233,28 @@ func TestBridgeClose_SkipsAdapterWithoutClose(t *testing.T) {
 
 	assert.NoError(t, b.Close())
 }
+
+func TestTmplHTTPGet(t *testing.T) {
+	big := strings.Repeat("x", maxHTTPGetBody+10)
+	tests := map[string]struct {
+		status int
+		body   string
+		want   string
+	}{
+		"success":        {status: http.StatusOK, body: "a,b", want: "a,b"},
+		"server error":   {status: http.StatusInternalServerError, body: "<html>error</html>", want: ""},
+		"not found":      {status: http.StatusNotFound, body: "missing", want: ""},
+		"oversized body": {status: http.StatusOK, body: big, want: ""},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer srv.Close()
+
+			assert.Equal(t, tt.want, string(tmplHTTPGet(srv.URL)))
+		})
+	}
+}

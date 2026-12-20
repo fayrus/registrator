@@ -965,6 +965,9 @@ func tmplMatchAll(r string, s []string) []string {
 	return m
 }
 
+// maxHTTPGetBody bounds what httpGet reads; tag content is small.
+const maxHTTPGetBody = 1 << 20
+
 func tmplHTTPGet(url string) []byte {
 	c := &http.Client{Timeout: 10 * time.Second}
 	res, err := c.Get(url)
@@ -972,10 +975,18 @@ func tmplHTTPGet(url string) []byte {
 		log.Printf("httpGet template function encountered an error while executing HTTP request: %v", err)
 		return []byte("")
 	}
-	body, err := io.ReadAll(res.Body)
-	_ = res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		log.Printf("httpGet template function received HTTP status %d", res.StatusCode)
+		return []byte("")
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxHTTPGetBody+1))
 	if err != nil {
 		log.Printf("httpGet template function encountered an error while reading HTTP body payload: %v", err)
+		return []byte("")
+	}
+	if len(body) > maxHTTPGetBody {
+		log.Printf("httpGet template function ignored a response larger than %d bytes", maxHTTPGetBody)
 		return []byte("")
 	}
 	return body
