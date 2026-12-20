@@ -9,6 +9,7 @@ import (
 
 	dockerapi "github.com/fsouza/go-dockerclient"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewError(t *testing.T) {
@@ -255,6 +256,32 @@ func TestTmplHTTPGet(t *testing.T) {
 			defer srv.Close()
 
 			assert.Equal(t, tt.want, string(tmplHTTPGet(srv.URL)))
+		})
+	}
+}
+
+func TestNewService_UserDefinedNetwork(t *testing.T) {
+	tests := map[string]struct {
+		internal bool
+		wantIP   string
+		wantPort int
+	}{
+		"published port uses the host binding": {wantIP: "192.168.1.10", wantPort: 8080},
+		"-internal uses the container address": {internal: true, wantIP: "172.20.0.5", wantPort: 80},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			b := newTestBridge(Config{Internal: tt.internal})
+			container := minimalContainer("", "")
+			container.HostConfig.NetworkMode = "app"
+			container.NetworkSettings.Networks = map[string]dockerapi.ContainerNetwork{"app": {IPAddress: "172.20.0.5"}}
+			port := servicePort(container, "80/tcp", []dockerapi.PortBinding{{HostIP: "192.168.1.10", HostPort: "8080"}})
+
+			service, err := b.newService(port, false)
+
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantIP, service.IP)
+			assert.Equal(t, tt.wantPort, service.Port)
 		})
 	}
 }

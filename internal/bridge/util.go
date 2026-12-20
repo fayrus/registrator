@@ -128,21 +128,13 @@ func applyPortKey(portkey []string, portType, value string, metadata map[string]
 }
 
 func servicePort(container *dockerapi.Container, port dockerapi.Port, published []dockerapi.PortBinding) ServicePort {
-	var hp, hip, ep, ept, eip, nm string
+	var hp, hip, ep, ept, eip string
 	if len(published) > 0 {
 		hp = published[0].HostPort
 		hip = published[0].HostIP
 	}
 	if hip == "" {
 		hip = "0.0.0.0"
-	}
-
-	//for overlay networks
-	//detect if container use overlay network, than set HostIP into NetworkSettings.Network[string].IPAddress
-	//better to use registrator with -internal flag
-	nm = container.HostConfig.NetworkMode
-	if nm != "bridge" && nm != "default" && nm != "host" {
-		hip = container.NetworkSettings.Networks[nm].IPAddress
 	}
 
 	exposedPort := strings.Split(string(port), "/")
