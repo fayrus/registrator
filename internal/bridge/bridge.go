@@ -452,15 +452,12 @@ func (b *Bridge) refreshContainer(containerId string) {
 	}
 }
 
-func (b *Bridge) Sync(quiet bool) {
+func (b *Bridge) Sync(quiet bool) error {
 	b.retryPending()
 
 	containers, err := b.listContainers(dockerapi.ListContainersOptions{})
-	if err != nil && quiet {
-		log.Println("error listing containers, skipping sync")
-		return
-	} else if err != nil {
-		log.Fatal(err)
+	if err != nil {
+		return fmt.Errorf("bridge: listing containers: %w", err)
 	}
 
 	log.Printf("Syncing services on %d containers", len(containers))
@@ -471,8 +468,31 @@ func (b *Bridge) Sync(quiet bool) {
 	}
 
 	if b.config.Cleanup {
-		b.cleanupStaleAndDangling()
+		return b.cleanupStaleAndDangling()
 	}
+	return nil
+}
+
+// Reconcile catches up on missed events: Sync, then removal of tracked containers that are no longer running.
+func (b *Bridge) Reconcile() error {
+	if err := b.Sync(true); err != nil {
+		return err
+	}
+	if b.config.Cleanup {
+		return nil // Sync already removed stale services
+	}
+	return b.removeStopped()
+}
+
+// removeStopped removes tracked containers that are no longer listed as non-exited.
+func (b *Bridge) removeStopped() error {
+	filters := map[string][]string{"status": {"created", "restarting", "running", "paused"}}
+	nonExited, err := b.listContainers(dockerapi.ListContainersOptions{Filters: filters})
+	if err != nil {
+		return fmt.Errorf("bridge: listing non-exited containers: %w", err)
+	}
+	b.removeStaleServices(nonExited)
+	return nil
 }
 
 func (b *Bridge) syncContainer(containerId string, quiet bool) {
@@ -501,16 +521,12 @@ func (b *Bridge) syncRegisteredServices(services []*Service) {
 	}
 }
 
-func (b *Bridge) cleanupStaleAndDangling() {
+// cleanupStaleAndDangling returns Docker listing errors; registry listing errors are only logged.
+func (b *Bridge) cleanupStaleAndDangling() error {
 	log.Println("Listing non-exited containers")
-	filters := map[string][]string{"status": {"created", "restarting", "running", "paused"}}
-	nonExited, err := b.listContainers(dockerapi.ListContainersOptions{Filters: filters})
-	if err != nil {
-		log.Println("error listing nonExitedContainers, skipping sync", err)
-		return
+	if err := b.removeStopped(); err != nil {
+		return err
 	}
-
-	b.removeStaleServices(nonExited)
 
 	log.Println("Cleaning up dangling services")
 	b.mu.Lock()
@@ -519,10 +535,11 @@ func (b *Bridge) cleanupStaleAndDangling() {
 	extServices, err := b.registry.Services()
 	if err != nil {
 		log.Println("cleanup failed:", err)
-		return
+		return nil
 	}
 	b.removeDanglingServices(extServices, listedAt)
 	b.forgetDeregisteredUpTo(listedAt)
+	return nil
 }
 
 // noteDeregistered lets cleanup skip services deregistered after it listed the registry.
@@ -559,7 +576,7 @@ func (b *Bridge) removeStaleServices(nonExited []dockerapi.APIContainers) {
 	for _, listingId := range b.registeredContainers() {
 		if !isContainerActive(listingId, nonExited) {
 			log.Printf("stale: Removing service %s because it does not exist", listingId)
-			go b.RemoveOnExit(listingId)
+			b.RemoveOnExit(listingId) // synchronous, so shutdown waits for the deregistration
 		}
 	}
 }

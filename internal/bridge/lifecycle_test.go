@@ -3,6 +3,7 @@ package bridge
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -25,6 +26,7 @@ type fakeDocker struct {
 	nonExited   []string // IDs returned by a list with a status filter
 	inspectFail map[string]bool
 	listFail    bool
+	filterFail  bool            // fails only lists with a status filter
 	onInspect   func(id string) // called before an inspect response, without the fake's lock
 	onList      func()          // called before a list response, without the fake's lock
 }
@@ -57,6 +59,10 @@ func (f *fakeDocker) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		ids := f.listed
 		if r.URL.Query().Get("filters") != "" {
+			if f.filterFail {
+				http.Error(w, "filtered list failed", http.StatusInternalServerError)
+				return
+			}
 			ids = f.nonExited
 		}
 		out := make([]dockerapi.APIContainers, 0, len(ids))
@@ -457,7 +463,7 @@ func TestSync(t *testing.T) {
 	b.Add("c1")
 	docker.set(func(f *fakeDocker) { f.listed = []string{"c1", "c2"} })
 
-	b.Sync(false)
+	require.NoError(t, b.Sync(false))
 
 	registered, _, _ := adapter.snapshot()
 	assert.ElementsMatch(t, []string{
@@ -475,19 +481,77 @@ func TestSync_ReRegisterFailureKeepsService(t *testing.T) {
 	docker.set(func(f *fakeDocker) { f.listed = []string{"c1"} })
 	adapter.failRegister[Hostname+":web:80"] = true
 
-	b.Sync(false)
+	require.NoError(t, b.Sync(false))
 
 	assert.Equal(t, []string{Hostname + ":web:80"}, serviceIDs(b.services["c1"]), "a failed re-registration does not drop the tracked service")
 }
 
-func TestSync_QuietSkipsWhenListingFails(t *testing.T) {
-	b, docker, adapter := newLifecycleBridge(t, Config{})
-	docker.set(func(f *fakeDocker) { f.listFail = true })
+func TestSync_ReturnsListingError(t *testing.T) {
+	for _, quiet := range []bool{true, false} {
+		t.Run(fmt.Sprintf("quiet=%v", quiet), func(t *testing.T) {
+			b, docker, adapter := newLifecycleBridge(t, Config{})
+			docker.set(func(f *fakeDocker) { f.listFail = true })
 
-	b.Sync(true)
+			assert.Error(t, b.Sync(quiet))
 
-	registered, _, _ := adapter.snapshot()
-	assert.Empty(t, registered)
+			registered, _, _ := adapter.snapshot()
+			assert.Empty(t, registered)
+		})
+	}
+}
+
+func TestReconcile_CatchesUpMissedEvents(t *testing.T) {
+	for _, cleanup := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cleanup=%v", cleanup), func(t *testing.T) {
+			b, docker, adapter := newLifecycleBridge(t, Config{Cleanup: cleanup, DeregisterCheck: "always"})
+			docker.put(webContainer("c1", "web", "80/tcp"))
+			docker.put(webContainer("c2", "api", "8080/tcp"))
+			docker.put(webContainer("c3", "db", "5432/tcp"))
+			b.Add("c1")
+			b.Add("c2")
+			// While disconnected, c2 stopped and c3 started.
+			docker.set(func(f *fakeDocker) {
+				f.listed = []string{"c1", "c3"}
+				f.nonExited = []string{"c1", "c3"}
+				delete(f.containers, "c2")
+			})
+
+			require.NoError(t, b.Reconcile())
+
+			_, deregistered, _ := adapter.snapshot()
+			assert.Equal(t, []string{Hostname + ":api:8080"}, deregistered, "stopped containers are removed before Reconcile returns, so shutdown can wait for them")
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			assert.Contains(t, b.services, "c1")
+			assert.Contains(t, b.services, "c3")
+			assert.NotContains(t, b.services, "c2")
+		})
+	}
+}
+
+func TestReconcile_ReturnsListingErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		cleanup bool
+		fail    func(f *fakeDocker)
+	}{
+		{"running containers", false, func(f *fakeDocker) { f.listFail = true }},
+		{"non-exited containers", false, func(f *fakeDocker) { f.listed = []string{"c1"}; f.filterFail = true }},
+		{"non-exited containers with cleanup", true, func(f *fakeDocker) { f.listed = []string{"c1"}; f.filterFail = true }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b, docker, adapter := newLifecycleBridge(t, Config{Cleanup: tt.cleanup, DeregisterCheck: "always"})
+			docker.put(webContainer("c1", "web", "80/tcp"))
+			b.Add("c1")
+			docker.set(tt.fail)
+
+			assert.Error(t, b.Reconcile())
+
+			_, deregistered, _ := adapter.snapshot()
+			assert.Empty(t, deregistered)
+		})
+	}
 }
 
 func TestSync_CleanupRemovesStaleServices(t *testing.T) {
@@ -503,7 +567,7 @@ func TestSync_CleanupRemovesStaleServices(t *testing.T) {
 		delete(f.containers, "c2")
 	})
 
-	b.Sync(true)
+	require.NoError(t, b.Sync(true))
 
 	assert.Eventually(t, func() bool {
 		_, deregistered, _ := adapter.snapshot()
@@ -520,9 +584,9 @@ func TestCleanup_SkipsWhenNonExitedListingFails(t *testing.T) {
 	docker.put(webContainer("c1", "web", "80/tcp"))
 	b.Add("c1")
 	adapter.external = []*Service{{ID: Hostname + ":gone:80", Name: "gone"}}
-	docker.set(func(f *fakeDocker) { f.listFail = true })
+	docker.set(func(f *fakeDocker) { f.filterFail = true })
 
-	b.cleanupStaleAndDangling()
+	assert.Error(t, b.cleanupStaleAndDangling())
 
 	_, deregistered, _ := adapter.snapshot()
 	assert.Empty(t, deregistered, "neither stale nor dangling services are removed without the container list")
@@ -547,7 +611,7 @@ func TestCleanup_RemovesOnlyDanglingServicesOfThisHost(t *testing.T) {
 	}
 	adapter.failDereg[Hostname+":broken:443"] = true
 
-	b.Sync(true)
+	require.NoError(t, b.Sync(true))
 
 	_, deregistered, _ := adapter.snapshot()
 	assert.ElementsMatch(t, []string{Hostname + ":old:80", Hostname + ":web:8080:udp"}, deregistered)
@@ -558,7 +622,7 @@ func TestCleanup_SkipsWhenRegistryListingFails(t *testing.T) {
 	docker.set(func(f *fakeDocker) { f.nonExited = []string{} })
 	adapter.servicesErr = errors.New("registry unavailable")
 
-	b.Sync(true)
+	require.NoError(t, b.Sync(true))
 
 	_, deregistered, _ := adapter.snapshot()
 	assert.Empty(t, deregistered)
@@ -639,7 +703,7 @@ func stopWithFailedDeregistration(t *testing.T, config Config) (*Bridge, *fakeDo
 func TestPendingDeregistration_RetriedUntilItSucceeds(t *testing.T) {
 	retries := map[string]func(b *Bridge, docker *fakeDocker){
 		"on refresh":                    func(b *Bridge, _ *fakeDocker) { b.Refresh() },
-		"on sync":                       func(b *Bridge, _ *fakeDocker) { b.Sync(true) },
+		"on sync":                       func(b *Bridge, _ *fakeDocker) { _ = b.Sync(true) },
 		"on the retry tick":             func(b *Bridge, _ *fakeDocker) { b.RetryPending() },
 		"on the container's next event": func(b *Bridge, _ *fakeDocker) { b.RemoveOnExit("c1") },
 	}
@@ -842,7 +906,7 @@ func TestPendingRegistration_ResyncHonorsBackoff(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		clock.advance(initialRetryDelay / 4)
-		b.Sync(true)
+		require.NoError(t, b.Sync(true))
 	}
 	assert.Equal(t, 1, adapter.registerCallCount(), "resync before the backoff elapses does not call the backend")
 	b.mu.Lock()
@@ -851,7 +915,7 @@ func TestPendingRegistration_ResyncHonorsBackoff(t *testing.T) {
 
 	adapter.setFailRegister(Hostname+":web:80", false)
 	clock.advance(initialRetryDelay)
-	b.Sync(true)
+	require.NoError(t, b.Sync(true))
 	assert.Equal(t, []string{Hostname + ":web:80"}, serviceIDs(b.services["c1"]))
 	assert.Empty(t, b.pendingRegistrationIDs())
 }
