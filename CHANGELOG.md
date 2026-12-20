@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.3.5](https://github.com/fayrus/registrator/releases/tag/v9.3.5) - 2026-12-20
+
+### Changed
+- With `-ttl`, the `etcd://` and `coredns://` backends renew each service's lease on refresh instead of granting a new lease and rewriting the key every time. Each service now holds one lease, and a refresh no longer writes to etcd's key space; an unknown or expired lease is replaced on the next refresh or resync. After the upgrade, the first refresh grants one new lease per service, and the leases left by the previous version expire on their own ([#152](https://github.com/fayrus/registrator/issues/152))
+
 ## [v9.3.4](https://github.com/fayrus/registrator/releases/tag/v9.3.4) - 2026-12-19
 
 ### Fixed
@@ -473,6 +478,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
 [unreleased]: https://github.com/fayrus/registrator/compare/v9.3.3...HEAD
+[v9.3.5]: https://github.com/fayrus/registrator/compare/v9.3.4...v9.3.5
 [v9.3.4]: https://github.com/fayrus/registrator/compare/v9.3.3...v9.3.4
 [v9.3.3]: https://github.com/fayrus/registrator/compare/v9.3.2...v9.3.3
 [v9.3.2]: https://github.com/fayrus/registrator/compare/v9.3.1...v9.3.2
