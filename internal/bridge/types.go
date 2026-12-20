@@ -58,6 +58,5 @@ type ServicePort struct {
 	PortType          string
 	ContainerHostname string
 	ContainerID       string
-	ContainerName     string
 	container         *dockerapi.Container
 }
