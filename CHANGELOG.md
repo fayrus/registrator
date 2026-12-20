@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.4.2](https://github.com/fayrus/registrator/releases/tag/v9.4.2) - 2026-12-20
+
+### Changed
+- The CoreDNS startup log line quotes the zone and prefix: `coredns: using zone="local" prefix="/skydns"` ([#163](https://github.com/fayrus/registrator/issues/163))
+
+### Notes
+- HTTP calls (the `httpGet` tag template function and the `etcd-legacy` version check) carry a context with a deadline, timeouts are named constants, and CI also runs `noctx` and `gosec`. Timeouts, flags, environment variables and registered services are unchanged ([#163](https://github.com/fayrus/registrator/issues/163))
+
 ## [v9.4.1](https://github.com/fayrus/registrator/releases/tag/v9.4.1) - 2026-12-20
 
 ### Notes
@@ -493,7 +501,8 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.4.1...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.4.2...HEAD
+[v9.4.2]: https://github.com/fayrus/registrator/compare/v9.4.1...v9.4.2
 [v9.4.1]: https://github.com/fayrus/registrator/compare/v9.4.0...v9.4.1
 [v9.4.0]: https://github.com/fayrus/registrator/compare/v9.3.5...v9.4.0
 [v9.3.5]: https://github.com/fayrus/registrator/compare/v9.3.4...v9.3.5
