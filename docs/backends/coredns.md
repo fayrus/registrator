@@ -26,6 +26,8 @@ docker run -d \
 
 With this setup, a container named `web` will be resolvable at `web.service.local`.
 
+The zone may be written with or without a trailing dot (`service.local.`); without `zone`, `local` is used.
+
 ## TTL
 
 With `-ttl`, records use etcd leases and are renewed the same way as with [`etcd://`](etcd.md#ttl): one lease per record, renewed on each `-ttl-refresh` tick without rewriting the record.
