@@ -118,7 +118,7 @@ func TestCleanupWaitsForARegistrationInProgress(t *testing.T) {
 	held, release := latch(t)
 	entered := make(chan struct{})
 	var once sync.Once
-	b.registry = &gatedAdapter{recordingAdapter: rec, gate: func(op, id string) {
+	b.registry = &gatedAdapter{recordingAdapter: rec, gate: func(op, _ string) {
 		if op == "register" {
 			once.Do(func() { close(entered) })
 			<-held
@@ -152,7 +152,7 @@ func TestCleanupDoesNotDeregisterAServiceBeingRemoved(t *testing.T) {
 	held, release := latch(t)
 	entered := make(chan struct{})
 	var once sync.Once
-	b.registry = &gatedAdapter{recordingAdapter: rec, gate: func(op, id string) {
+	b.registry = &gatedAdapter{recordingAdapter: rec, gate: func(op, _ string) {
 		if op == "deregister" {
 			once.Do(func() {
 				close(entered)
@@ -199,7 +199,7 @@ func TestRefreshSkipsServicesRemovedWhileItRuns(t *testing.T) {
 	if <-first == otherID {
 		other, otherID = c1, Hostname+":one:80"
 	}
-	docker.set(func(f *fakeDocker) { other.State = dockerapi.State{ExitCode: 0} })
+	docker.set(func(_ *fakeDocker) { other.State = dockerapi.State{ExitCode: 0} })
 
 	select {
 	case <-finishes(func() { b.RemoveOnExit(other.ID) }):
@@ -219,12 +219,12 @@ func TestRemoveOnExit_SameContainerAddWaits(t *testing.T) {
 	c := webContainer("c1", "web", "80/tcp")
 	docker.put(c)
 	b.Add("c1")
-	docker.set(func(f *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
+	docker.set(func(_ *fakeDocker) { c.State = dockerapi.State{ExitCode: 0} })
 
 	addWaited := make(chan bool, 1)
 	var once sync.Once
 	docker.set(func(f *fakeDocker) {
-		f.onInspect = func(id string) {
+		f.onInspect = func(_ string) {
 			once.Do(func() {
 				added := finishes(func() { b.Add("c1") })
 				select {
@@ -330,7 +330,7 @@ func TestCleanupSkipsServicesDeregisteredAfterListing(t *testing.T) {
 
 // Backends keep per-service state (etcd leases), so a refresh must not overlap another call for the same service.
 func TestRefreshWaitsForOtherCallsOnTheSameService(t *testing.T) {
-	b, docker, rec := newLifecycleBridge(t, Config{RefreshTtl: 30, RefreshInterval: 10})
+	b, docker, rec := newLifecycleBridge(t, Config{RefreshTTL: 30, RefreshInterval: 10})
 	docker.put(webContainer("c1", "web", "80/tcp"))
 	b.Add("c1")
 	unlock := b.lockService(Hostname + ":web:80") // as a registration or deregistration in progress would

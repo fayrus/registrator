@@ -21,18 +21,18 @@ type fakeKV struct {
 	lastList string
 }
 
-func (f *fakeKV) Put(p *consulapi.KVPair, q *consulapi.WriteOptions) (*consulapi.WriteMeta, error) {
+func (f *fakeKV) Put(p *consulapi.KVPair, _ *consulapi.WriteOptions) (*consulapi.WriteMeta, error) {
 	f.lastKey = p.Key
 	f.lastVal = string(p.Value)
 	return nil, f.putErr
 }
 
-func (f *fakeKV) Delete(key string, q *consulapi.WriteOptions) (*consulapi.WriteMeta, error) {
+func (f *fakeKV) Delete(key string, _ *consulapi.WriteOptions) (*consulapi.WriteMeta, error) {
 	f.lastKey = key
 	return nil, f.delErr
 }
 
-func (f *fakeKV) List(prefix string, q *consulapi.QueryOptions) (consulapi.KVPairs, *consulapi.QueryMeta, error) {
+func (f *fakeKV) List(prefix string, _ *consulapi.QueryOptions) (consulapi.KVPairs, *consulapi.QueryMeta, error) {
 	f.lastList = prefix
 	return f.pairs, nil, f.listErr
 }

@@ -42,7 +42,7 @@ func (f *fakeZkClient) Exists(path string) (bool, *zk.Stat, error) {
 	return f.exists[path], nil, f.existErr[path]
 }
 
-func (f *fakeZkClient) Create(path string, data []byte, flags int32, acl []zk.ACL) (string, error) {
+func (f *fakeZkClient) Create(path string, data []byte, _ int32, _ []zk.ACL) (string, error) {
 	if err := f.createErr[path]; err != nil {
 		return "", err
 	}
@@ -51,7 +51,7 @@ func (f *fakeZkClient) Create(path string, data []byte, flags int32, acl []zk.AC
 	return path, nil
 }
 
-func (f *fakeZkClient) Set(path string, data []byte, version int32) (*zk.Stat, error) {
+func (f *fakeZkClient) Set(path string, data []byte, _ int32) (*zk.Stat, error) {
 	if err := f.setErr[path]; err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (f *fakeZkClient) Set(path string, data []byte, version int32) (*zk.Stat, e
 	return nil, nil
 }
 
-func (f *fakeZkClient) Delete(path string, version int32) error {
+func (f *fakeZkClient) Delete(path string, _ int32) error {
 	if err := f.deleteErr[path]; err != nil {
 		return err
 	}

@@ -26,6 +26,18 @@ The same checks are available as mise tasks: `mise run test`, `mise run lint`, `
 4. Use commit titles like `fix: reject empty keys`.
 5. Open a pull request against `main` and fill in the template. CI must pass before merging.
 
+## Code conventions
+
+`make lint` enforces most of these with the linters in [`.golangci.yml`](../.golangci.yml); the rest are checked in review.
+
+- Initialisms keep one case in identifiers: `containerID`, `serviceIP`, `refreshTTL`. Flag and environment variable names never change.
+- Errors returned from a backend or the Docker API carry context: `fmt.Errorf("consul: register service: %w", err)`. Compare errors with `errors.Is` and `errors.As`.
+- Network calls take a `context.Context` with a deadline, and timeouts are named constants.
+- Log lines use the standard library `log` and never include credentials or URLs with query strings.
+- Comments explain non-obvious invariants in one line; exported identifiers do not need doc comments.
+- Tests are table-driven where they cover several cases and use [testify](https://github.com/stretchr/testify) assertions.
+- `//nolint` needs the linter name and a reason: `//nolint:gosec // path comes from operator configuration`.
+
 ## Versions and releases
 
 Merging to `main` publishes a release with the version in the `VERSION` file, unless the pull request only touches `.github/`, `docs/`, `Makefile`, `mise.toml`, `LICENSE`, `.dockerignore`, Markdown files in the repository root, Go test files (`*_test.go`), `sonar-project.properties`, or `requirements-docs.txt`.

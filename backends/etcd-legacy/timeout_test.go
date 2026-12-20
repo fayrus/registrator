@@ -61,20 +61,24 @@ func TestCallsTimeOutWhenEtcdDoesNotAnswer(t *testing.T) {
 		for client, version := range versions {
 			for name, call := range calls {
 				t.Run(mode+"/"+client+"/"+name, func(t *testing.T) {
-					a := newHungAdapter(t, stallBody, version)
-					done := make(chan error, 1)
-					go func() { done <- call(a) }()
-					select {
-					case err := <-done:
-						// A call that ignores the body may succeed; it only must not block.
-						if err == nil && !stallBody {
-							t.Fatal("expected a timeout error, got nil")
-						}
-					case <-time.After(5 * time.Second):
-						t.Fatal("call still blocked after 5s; no request timeout")
-					}
+					assertCallReturns(t, newHungAdapter(t, stallBody, version), call, stallBody)
 				})
 			}
 		}
+	}
+}
+
+func assertCallReturns(t *testing.T, a *EtcdAdapter, call func(*EtcdAdapter) error, stallBody bool) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- call(a) }()
+	select {
+	case err := <-done:
+		// A call that ignores the body may succeed; it only must not block.
+		if err == nil && !stallBody {
+			t.Fatal("expected a timeout error, got nil")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("call still blocked after 5s; no request timeout")
 	}
 }

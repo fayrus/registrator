@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.4.1](https://github.com/fayrus/registrator/releases/tag/v9.4.1) - 2026-12-20
+
+### Notes
+- Code modernized to current Go conventions, enforced in CI by a broader golangci-lint configuration: idiomatic names, unused parameters, simpler idioms, and the small SonarCloud findings from [#121](https://github.com/fayrus/registrator/issues/121). No change in behavior: flags, environment variables, registered services, tags, and log output are the same ([#161](https://github.com/fayrus/registrator/issues/161))
+
 ## [v9.4.0](https://github.com/fayrus/registrator/releases/tag/v9.4.0) - 2026-12-20
 
 ### Changed
@@ -488,7 +493,8 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.4.0...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.4.1...HEAD
+[v9.4.1]: https://github.com/fayrus/registrator/compare/v9.4.0...v9.4.1
 [v9.4.0]: https://github.com/fayrus/registrator/compare/v9.3.5...v9.4.0
 [v9.3.5]: https://github.com/fayrus/registrator/compare/v9.3.4...v9.3.5
 [v9.3.4]: https://github.com/fayrus/registrator/compare/v9.3.3...v9.3.4
