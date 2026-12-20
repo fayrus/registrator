@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.4.0](https://github.com/fayrus/registrator/releases/tag/v9.4.0) - 2026-12-20
+
+### Changed
+- Containers on user-defined networks (for example, the default network Docker Compose creates) are registered with the host address and the published host port, as on the default bridge network. Before, Registrator registered the container's address on that network with the host port, which does not answer when the two ports differ. `-internal` still registers the container address and port; `-ip-from-container` keeps the previous address ([#159](https://github.com/fayrus/registrator/issues/159))
+
+### Fixed
+- `coredns://` accepts a zone with a trailing dot (`zone=service.local.`); before, records were written under an empty key segment where CoreDNS did not find them ([#154](https://github.com/fayrus/registrator/issues/154))
+- The `httpGet` tag template function returns an empty value for non-2xx responses and for bodies larger than 1 MiB, instead of turning error pages or large responses into tags ([#156](https://github.com/fayrus/registrator/issues/156))
+- `-cleanup` removes dangling entries of services whose `SERVICE_NAME` contains `/` in the `consulkv://`, `etcd://` and `etcd-legacy://` backends; before, the name and ID were read back wrongly and the entry was never cleaned ([#157](https://github.com/fayrus/registrator/issues/157))
+- With `-deregister=on-success`, `-ttl` and `-cleanup`, the services of a container that failed stay registered until their TTL expires; cleanup removed them on its next run ([#158](https://github.com/fayrus/registrator/issues/158))
+
 ## [v9.3.5](https://github.com/fayrus/registrator/releases/tag/v9.3.5) - 2026-12-20
 
 ### Changed
@@ -477,7 +488,8 @@ For history prior to v8.0.0, see the upstream projects:
 - [psyhomb/registrator](https://github.com/psyhomb/registrator)
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
-[unreleased]: https://github.com/fayrus/registrator/compare/v9.3.3...HEAD
+[unreleased]: https://github.com/fayrus/registrator/compare/v9.4.0...HEAD
+[v9.4.0]: https://github.com/fayrus/registrator/compare/v9.3.5...v9.4.0
 [v9.3.5]: https://github.com/fayrus/registrator/compare/v9.3.4...v9.3.5
 [v9.3.4]: https://github.com/fayrus/registrator/compare/v9.3.3...v9.3.4
 [v9.3.3]: https://github.com/fayrus/registrator/compare/v9.3.2...v9.3.3
