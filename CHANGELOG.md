@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.4.3](https://github.com/fayrus/registrator/releases/tag/v9.4.3) - 2026-12-28
+
+### Notes
+- Updated the etcd client modules (`go.etcd.io/etcd/api/v3`, `client/v3`, `client/pkg/v3`) v3.7.4 → v3.7.5 and `github.com/buger/jsonparser` v1.6.1 → v1.7.0, which fixes key lookups that could return the wrong JSON field. Flags, environment variables and registered services are unchanged ([#166](https://github.com/fayrus/registrator/pull/166))
+
 ## [v9.4.2](https://github.com/fayrus/registrator/releases/tag/v9.4.2) - 2026-12-20
 
 ### Changed
@@ -502,6 +507,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
 [unreleased]: https://github.com/fayrus/registrator/compare/v9.4.2...HEAD
+[v9.4.3]: https://github.com/fayrus/registrator/compare/v9.4.2...v9.4.3
 [v9.4.2]: https://github.com/fayrus/registrator/compare/v9.4.1...v9.4.2
 [v9.4.1]: https://github.com/fayrus/registrator/compare/v9.4.0...v9.4.1
 [v9.4.0]: https://github.com/fayrus/registrator/compare/v9.3.5...v9.4.0
