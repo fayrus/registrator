@@ -17,6 +17,8 @@ type fakeEtcdClient struct {
 	getErr    error
 	grantErr  error
 	pingErr   error
+	renewErr  error
+	closeErr  error
 	kvs       []*mvccpb.KeyValue
 	lastGet   string
 	lastKey   string
@@ -56,6 +58,9 @@ func (f *fakeEtcdClient) Grant(_ context.Context, ttl int64) (*clientv3.LeaseGra
 
 func (f *fakeEtcdClient) KeepAliveOnce(_ context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error) {
 	f.renewals++
+	if f.renewErr != nil {
+		return nil, f.renewErr
+	}
 	return &clientv3.LeaseKeepAliveResponse{ID: id, TTL: 30}, nil
 }
 
@@ -69,7 +74,7 @@ func (f *fakeEtcdClient) Endpoints() []string {
 
 func (f *fakeEtcdClient) Close() error {
 	f.closed++
-	return nil
+	return f.closeErr
 }
 
 func TestClose_ClosesClient(t *testing.T) {

@@ -159,7 +159,7 @@ func (r *EtcdAdapter) Ping() error {
 	}
 
 	if err != nil {
-		return err
+		return fmt.Errorf("etcd-legacy: ping: %w", err)
 	}
 	return nil
 }
@@ -193,8 +193,9 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 
 	if err != nil {
 		log.Println("etcd-legacy: failed to register service:", err)
+		return fmt.Errorf("etcd-legacy: register service: %w", err)
 	}
-	return err
+	return nil
 }
 
 func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
@@ -211,8 +212,9 @@ func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
 
 	if err != nil {
 		log.Println("etcd-legacy: failed to deregister service:", err)
+		return fmt.Errorf("etcd-legacy: deregister service: %w", err)
 	}
-	return err
+	return nil
 }
 
 func (r *EtcdAdapter) Refresh(service *bridge.Service) error {
@@ -225,14 +227,14 @@ func (r *EtcdAdapter) Services() ([]*bridge.Service, error) {
 	if r.client != nil {
 		res, err := r.client.Get(r.path, true, true)
 		if err != nil {
-			return []*bridge.Service{}, err
+			return []*bridge.Service{}, fmt.Errorf("etcd-legacy: list services: %w", err)
 		}
 		return servicesFromV0Node(r.servicePrefix(), res.Node), nil
 	}
 
 	res, err := r.client2.Get(r.path, true, true)
 	if err != nil {
-		return []*bridge.Service{}, err
+		return []*bridge.Service{}, fmt.Errorf("etcd-legacy: list services: %w", err)
 	}
 	return servicesFromV2Node(r.servicePrefix(), res.Node), nil
 }

@@ -54,6 +54,7 @@ type fakeEtcdClient struct {
 	grants, puts, renewals, deletes int
 	lastKey, lastValue              string
 	putErr, delErr                  error
+	pingErr, renewErr, closeErr     error
 	closed                          int
 }
 
@@ -76,18 +77,21 @@ func (f *fakeEtcdClient) Grant(_ context.Context, ttl int64) (*clientv3.LeaseGra
 
 func (f *fakeEtcdClient) KeepAliveOnce(_ context.Context, id clientv3.LeaseID) (*clientv3.LeaseKeepAliveResponse, error) {
 	f.renewals++
+	if f.renewErr != nil {
+		return nil, f.renewErr
+	}
 	return &clientv3.LeaseKeepAliveResponse{ID: id, TTL: 30}, nil
 }
 
 func (f *fakeEtcdClient) Status(context.Context, string) (*clientv3.StatusResponse, error) {
-	return &clientv3.StatusResponse{}, nil
+	return &clientv3.StatusResponse{}, f.pingErr
 }
 
 func (f *fakeEtcdClient) Endpoints() []string { return []string{"127.0.0.1:2379"} }
 
 func (f *fakeEtcdClient) Close() error {
 	f.closed++
-	return nil
+	return f.closeErr
 }
 
 func TestRegister_WritesSkyDNSRecord(t *testing.T) {

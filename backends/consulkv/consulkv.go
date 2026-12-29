@@ -88,7 +88,7 @@ func (r *ConsulKVAdapter) Ping() error {
 	defer cancel()
 	leader, err := r.status.LeaderWithQueryOptions(q)
 	if err != nil {
-		return err
+		return fmt.Errorf("consulkv: ping: %w", err)
 	}
 	log.Println("consulkv: current leader", leader)
 	return nil
@@ -103,8 +103,9 @@ func (r *ConsulKVAdapter) Register(service *bridge.Service) error {
 	_, err := r.kv.Put(&consulapi.KVPair{Key: path, Value: []byte(addr)}, w)
 	if err != nil {
 		log.Println("consulkv: failed to register service:", err)
+		return fmt.Errorf("consulkv: register service: %w", err)
 	}
-	return err
+	return nil
 }
 
 func (r *ConsulKVAdapter) Deregister(service *bridge.Service) error {
@@ -114,8 +115,9 @@ func (r *ConsulKVAdapter) Deregister(service *bridge.Service) error {
 	_, err := r.kv.Delete(path, w)
 	if err != nil {
 		log.Println("consulkv: failed to deregister service:", err)
+		return fmt.Errorf("consulkv: deregister service: %w", err)
 	}
-	return err
+	return nil
 }
 
 func (r *ConsulKVAdapter) Refresh(_ *bridge.Service) error {
@@ -128,7 +130,7 @@ func (r *ConsulKVAdapter) Services() ([]*bridge.Service, error) {
 	defer cancel()
 	pairs, _, err := r.kv.List(prefix, q)
 	if err != nil {
-		return []*bridge.Service{}, err
+		return []*bridge.Service{}, fmt.Errorf("consulkv: list services: %w", err)
 	}
 	services := make([]*bridge.Service, 0, len(pairs))
 	for _, pair := range pairs {

@@ -2,6 +2,7 @@ package zookeeper
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/url"
 	"path"
@@ -47,11 +48,11 @@ func (f *Factory) New(uri *url.URL) (bridge.RegistryAdapter, error) {
 	}
 	c, err := connect([]string{uri.Host}, connectTimeout)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("zookeeper: connect: %w", err)
 	}
 	if err := ensurePath(c, uri.Path); err != nil {
 		c.Close()
-		return nil, err
+		return nil, fmt.Errorf("zookeeper: create base path %q: %w", uri.Path, err)
 	}
 	return &ZkAdapter{client: c, path: uri.Path}, nil
 }
@@ -95,39 +96,43 @@ func (r *ZkAdapter) Register(service *bridge.Service) error {
 
 	exists, _, err := r.client.Exists(basePath)
 	if err != nil {
-		return err
+		return fmt.Errorf("zookeeper: check service path %q: %w", basePath, err)
 	}
 	if !exists {
 		_, err = r.client.Create(basePath, []byte{}, 0, acl)
 		if err != nil {
-			return err
+			return fmt.Errorf("zookeeper: create service path %q: %w", basePath, err)
 		}
 	}
 
 	zbody := &ZnodeBody{ID: service.ID, Name: service.Name, IP: service.IP, PublicPort: service.Port, PrivatePort: privatePort, Tags: service.Tags, Attrs: service.Attrs, ContainerID: service.Origin.ContainerID}
 	body, err := json.Marshal(zbody)
 	if err != nil {
-		return err
+		return fmt.Errorf("zookeeper: encode node: %w", err)
 	}
 
 	path := basePath + "/" + service.IP + ":" + publicPortString
 	nodeExists, _, err := r.client.Exists(path)
 	if err != nil {
-		return err
+		return fmt.Errorf("zookeeper: check node %q: %w", path, err)
 	}
 	if nodeExists {
-		_, err = r.client.Set(path, body, -1)
-		return err
+		if _, err := r.client.Set(path, body, -1); err != nil {
+			return fmt.Errorf("zookeeper: update node %q: %w", path, err)
+		}
+		return nil
 	}
-	_, err = r.client.Create(path, body, 0, acl)
-	return err
+	if _, err := r.client.Create(path, body, 0, acl); err != nil {
+		return fmt.Errorf("zookeeper: create node %q: %w", path, err)
+	}
+	return nil
 }
 
 func (r *ZkAdapter) Ping() error {
 	_, _, err := r.client.Exists("/")
 	if err != nil {
 		log.Println("zookeeper: error on ping check for Exists(/): ", err)
-		return err
+		return fmt.Errorf("zookeeper: ping: %w", err)
 	}
 	return nil
 }
@@ -138,20 +143,20 @@ func (r *ZkAdapter) Deregister(service *bridge.Service) error {
 	servicePortPath := basePath + "/" + service.IP + ":" + publicPortString
 
 	if err := r.client.Delete(servicePortPath, -1); err != nil {
-		return err
+		return fmt.Errorf("zookeeper: delete node %q: %w", servicePortPath, err)
 	}
 
 	children, _, err := r.client.Children(basePath)
 	if err != nil {
-		return err
+		return fmt.Errorf("zookeeper: list nodes %q: %w", basePath, err)
 	}
 	if len(children) == 0 {
-		err = r.client.Delete(basePath, -1)
-		if err != nil {
+		if err := r.client.Delete(basePath, -1); err != nil {
 			log.Println("zookeeper: failed to delete service path:", err)
+			return fmt.Errorf("zookeeper: delete service path %q: %w", basePath, err)
 		}
 	}
-	return err
+	return nil
 }
 
 func (r *ZkAdapter) Refresh(service *bridge.Service) error {
@@ -161,19 +166,20 @@ func (r *ZkAdapter) Refresh(service *bridge.Service) error {
 func (r *ZkAdapter) Services() ([]*bridge.Service, error) {
 	serviceNames, _, err := r.client.Children(r.path)
 	if err != nil {
-		return []*bridge.Service{}, err
+		return []*bridge.Service{}, fmt.Errorf("zookeeper: list services %q: %w", r.path, err)
 	}
 	services := make([]*bridge.Service, 0)
 	for _, serviceName := range serviceNames {
 		basePath := r.servicePath(serviceName)
 		serviceNodes, _, err := r.client.Children(basePath)
 		if err != nil {
-			return []*bridge.Service{}, err
+			return []*bridge.Service{}, fmt.Errorf("zookeeper: list nodes %q: %w", basePath, err)
 		}
 		for _, serviceNode := range serviceNodes {
-			body, _, err := r.client.Get(path.Join(basePath, serviceNode))
+			nodePath := path.Join(basePath, serviceNode)
+			body, _, err := r.client.Get(nodePath)
 			if err != nil {
-				return []*bridge.Service{}, err
+				return []*bridge.Service{}, fmt.Errorf("zookeeper: read node %q: %w", nodePath, err)
 			}
 			service, ok := serviceFromZnode(body)
 			if ok {

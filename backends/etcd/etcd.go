@@ -51,13 +51,18 @@ type EtcdAdapter struct {
 func (r *EtcdAdapter) Ping() error {
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
-	_, err := r.client.Status(ctx, r.client.Endpoints()[0])
-	return err
+	if _, err := r.client.Status(ctx, r.client.Endpoints()[0]); err != nil {
+		return fmt.Errorf("etcd: ping: %w", err)
+	}
+	return nil
 }
 
 // Close releases the etcd client and its connections.
 func (r *EtcdAdapter) Close() error {
-	return r.client.Close()
+	if err := r.client.Close(); err != nil {
+		return fmt.Errorf("etcd: close client: %w", err)
+	}
+	return nil
 }
 
 func (r *EtcdAdapter) serviceKey(service *bridge.Service) string {
@@ -80,8 +85,9 @@ func (r *EtcdAdapter) Register(service *bridge.Service) error {
 
 	if err != nil {
 		log.Println("etcd: failed to register service:", err)
+		return fmt.Errorf("etcd: register service: %w", err)
 	}
-	return err
+	return nil
 }
 
 func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
@@ -93,7 +99,7 @@ func (r *EtcdAdapter) Deregister(service *bridge.Service) error {
 	_, err := r.client.Delete(ctx, key)
 	if err != nil {
 		log.Println("etcd: failed to deregister service:", err)
-		return err
+		return fmt.Errorf("etcd: deregister service: %w", err)
 	}
 	r.leases.Forget(key)
 	return nil
@@ -107,8 +113,11 @@ func (r *EtcdAdapter) Refresh(service *bridge.Service) error {
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	renewed, err := r.leases.Renew(ctx, r.client, r.serviceKey(service))
-	if err != nil || renewed {
-		return err
+	if err != nil {
+		return fmt.Errorf("etcd: renew lease: %w", err)
+	}
+	if renewed {
+		return nil
 	}
 	return r.Register(service)
 }
@@ -119,7 +128,7 @@ func (r *EtcdAdapter) Services() ([]*bridge.Service, error) {
 	defer cancel()
 	res, err := r.client.Get(ctx, prefix, clientv3.WithPrefix())
 	if err != nil {
-		return []*bridge.Service{}, err
+		return []*bridge.Service{}, fmt.Errorf("etcd: list services: %w", err)
 	}
 	services := make([]*bridge.Service, 0, len(res.Kvs))
 	for _, kv := range res.Kvs {
