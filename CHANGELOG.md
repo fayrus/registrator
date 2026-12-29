@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v9.4.4](https://github.com/fayrus/registrator/releases/tag/v9.4.4) - 2026-12-28
+
+### Changed
+- Errors from registry backends name the backend and the operation, for example `register failed, will retry: <service> consul: register service: Put "http://consul:8500/v1/agent/service/register": dial tcp: ... connection refused`; ZooKeeper errors also include the quoted node path. If you match these log lines, update the pattern. Flags, environment variables, registered services and retries are unchanged ([#169](https://github.com/fayrus/registrator/issues/169))
+
 ## [v9.4.3](https://github.com/fayrus/registrator/releases/tag/v9.4.3) - 2026-12-28
 
 ### Notes
@@ -507,6 +512,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
 [unreleased]: https://github.com/fayrus/registrator/compare/v9.4.2...HEAD
+[v9.4.4]: https://github.com/fayrus/registrator/compare/v9.4.3...v9.4.4
 [v9.4.3]: https://github.com/fayrus/registrator/compare/v9.4.2...v9.4.3
 [v9.4.2]: https://github.com/fayrus/registrator/compare/v9.4.1...v9.4.2
 [v9.4.1]: https://github.com/fayrus/registrator/compare/v9.4.0...v9.4.1
