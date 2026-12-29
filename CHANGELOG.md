@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Renamed the `backends/consulkv` package from `consul` to `consulkv`, matching its directory and its `consulkv://` scheme so it is no longer confused with the `backends/consul` package. No behavior change: URIs, flags, environment variables, log lines, and registered services are unchanged ([#119](https://github.com/fayrus/registrator/issues/119))
+
 ## [v9.4.4](https://github.com/fayrus/registrator/releases/tag/v9.4.4) - 2026-12-28
 
 ### Changed
