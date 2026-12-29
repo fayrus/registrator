@@ -44,16 +44,19 @@ func (f *fakeV0Client) SyncCluster() bool {
 
 type fakeV2Client struct {
 	getErr  error
+	setErr  error
+	delErr  error
+	sendErr error
 	node    *etcd2.Node
 	lastGet string
 }
 
 func (f *fakeV2Client) Set(_, _ string, _ uint64) (*etcd2.Response, error) {
-	return nil, nil
+	return nil, f.setErr
 }
 
 func (f *fakeV2Client) Delete(_ string, _ bool) (*etcd2.Response, error) {
-	return nil, nil
+	return nil, f.delErr
 }
 
 func (f *fakeV2Client) Get(key string, _, _ bool) (*etcd2.Response, error) {
@@ -62,7 +65,7 @@ func (f *fakeV2Client) Get(key string, _, _ bool) (*etcd2.Response, error) {
 }
 
 func (f *fakeV2Client) SendRequest(_ *etcd2.RawRequest) (*etcd2.RawResponse, error) {
-	return nil, nil
+	return nil, f.sendErr
 }
 
 func (f *fakeV2Client) SyncCluster() bool {

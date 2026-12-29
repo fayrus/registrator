@@ -61,7 +61,10 @@ type CoreDNSAdapter struct {
 
 // Close releases the etcd client and its connections.
 func (r *CoreDNSAdapter) Close() error {
-	return r.client.Close()
+	if err := r.client.Close(); err != nil {
+		return fmt.Errorf("coredns: close client: %w", err)
+	}
+	return nil
 }
 
 // skydnsRecord is the JSON value stored in etcd for CoreDNS etcd plugin.
@@ -90,8 +93,10 @@ func reverseDomain(domain string) string {
 func (r *CoreDNSAdapter) Ping() error {
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
-	_, err := r.client.Status(ctx, r.client.Endpoints()[0])
-	return err
+	if _, err := r.client.Status(ctx, r.client.Endpoints()[0]); err != nil {
+		return fmt.Errorf("coredns: ping: %w", err)
+	}
+	return nil
 }
 
 func (r *CoreDNSAdapter) Register(service *bridge.Service) error {
@@ -99,7 +104,7 @@ func (r *CoreDNSAdapter) Register(service *bridge.Service) error {
 	record := skydnsRecord{Host: service.IP, Port: service.Port}
 	value, err := json.Marshal(record)
 	if err != nil {
-		return err
+		return fmt.Errorf("coredns: encode record: %w", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
@@ -113,8 +118,9 @@ func (r *CoreDNSAdapter) Register(service *bridge.Service) error {
 
 	if err != nil {
 		log.Println("coredns: failed to register service:", err)
+		return fmt.Errorf("coredns: register service: %w", err)
 	}
-	return err
+	return nil
 }
 
 func (r *CoreDNSAdapter) Deregister(service *bridge.Service) error {
@@ -124,7 +130,7 @@ func (r *CoreDNSAdapter) Deregister(service *bridge.Service) error {
 	_, err := r.client.Delete(ctx, key)
 	if err != nil {
 		log.Println("coredns: failed to deregister service:", err)
-		return err
+		return fmt.Errorf("coredns: deregister service: %w", err)
 	}
 	r.leases.Forget(key)
 	return nil
@@ -138,8 +144,11 @@ func (r *CoreDNSAdapter) Refresh(service *bridge.Service) error {
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	renewed, err := r.leases.Renew(ctx, r.client, r.serviceKey(service))
-	if err != nil || renewed {
-		return err
+	if err != nil {
+		return fmt.Errorf("coredns: renew lease: %w", err)
+	}
+	if renewed {
+		return nil
 	}
 	return r.Register(service)
 }

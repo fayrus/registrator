@@ -92,7 +92,7 @@ func (r *ConsulAdapter) Ping() error {
 	defer cancel()
 	leader, err := r.client.Status().LeaderWithQueryOptions(q)
 	if err != nil {
-		return err
+		return fmt.Errorf("consul: ping: %w", err)
 	}
 	log.Println("consul: current leader ", leader)
 
@@ -113,7 +113,10 @@ func (r *ConsulAdapter) Register(service *bridge.Service) error {
 	}
 	ctx, cancel := r.context()
 	defer cancel()
-	return r.client.Agent().ServiceRegisterOpts(registration, consulapi.ServiceRegisterOpts{}.WithContext(ctx))
+	if err := r.client.Agent().ServiceRegisterOpts(registration, consulapi.ServiceRegisterOpts{}.WithContext(ctx)); err != nil {
+		return fmt.Errorf("consul: register service: %w", err)
+	}
+	return nil
 }
 
 func (r *ConsulAdapter) buildCheck(service *bridge.Service) *consulapi.AgentServiceCheck {
@@ -200,7 +203,10 @@ func applyCheckCommonSettings(service *bridge.Service, check *consulapi.AgentSer
 func (r *ConsulAdapter) Deregister(service *bridge.Service) error {
 	q, cancel := r.queryOptions()
 	defer cancel()
-	return r.client.Agent().ServiceDeregisterOpts(service.ID, q)
+	if err := r.client.Agent().ServiceDeregisterOpts(service.ID, q); err != nil {
+		return fmt.Errorf("consul: deregister service: %w", err)
+	}
+	return nil
 }
 
 func (r *ConsulAdapter) Refresh(_ *bridge.Service) error {
@@ -212,7 +218,7 @@ func (r *ConsulAdapter) Services() ([]*bridge.Service, error) {
 	defer cancel()
 	services, err := r.client.Agent().ServicesWithFilterOpts("", q)
 	if err != nil {
-		return []*bridge.Service{}, err
+		return []*bridge.Service{}, fmt.Errorf("consul: list services: %w", err)
 	}
 	out := make([]*bridge.Service, len(services))
 	i := 0
