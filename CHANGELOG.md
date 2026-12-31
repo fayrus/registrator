@@ -4,7 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Changed
+## [v9.4.5](https://github.com/fayrus/registrator/releases/tag/v9.4.5) - 2026-12-31
+
+### Notes
 - Renamed the `backends/consulkv` package from `consul` to `consulkv`, matching its directory and its `consulkv://` scheme so it is no longer confused with the `backends/consul` package. No behavior change: URIs, flags, environment variables, log lines, and registered services are unchanged ([#119](https://github.com/fayrus/registrator/issues/119))
 
 ## [v9.4.4](https://github.com/fayrus/registrator/releases/tag/v9.4.4) - 2026-12-28
@@ -515,6 +517,7 @@ For history prior to v8.0.0, see the upstream projects:
 - [gliderlabs/registrator](https://github.com/gliderlabs/registrator)
 
 [unreleased]: https://github.com/fayrus/registrator/compare/v9.4.2...HEAD
+[v9.4.5]: https://github.com/fayrus/registrator/compare/v9.4.4...v9.4.5
 [v9.4.4]: https://github.com/fayrus/registrator/compare/v9.4.3...v9.4.4
 [v9.4.3]: https://github.com/fayrus/registrator/compare/v9.4.2...v9.4.3
 [v9.4.2]: https://github.com/fayrus/registrator/compare/v9.4.1...v9.4.2
