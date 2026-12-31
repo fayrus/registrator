@@ -1,4 +1,4 @@
-package consul
+package consulkv
 
 import (
 	"context"
